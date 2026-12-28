@@ -1,0 +1,2699 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cipto Park &amp; Fotohokkie</title>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #2b2d42;
+            overflow-x: hidden;
+        }
+        #scroll-container {
+            position: relative;
+            width: 100%;
+            height: 1300vh;
+        }
+        #canvas-wrap {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Efek flash kamera photobox sesaat */
+        #camera-flash {
+            position: fixed;
+            inset: 0;
+            background: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 4;
+        }
+        /* Minimalist Smartphone Camera Viewfinder saat POV Mirror Selfie */
+        #phone-hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 3;
+            transition: opacity 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+        .phone-corners {
+            position: absolute;
+            inset: 20px;
+            border: 1.5px solid rgba(255,255,255,0.32);
+            border-radius: 26px;
+            box-shadow: inset 0 0 60px rgba(0,0,0,0.32);
+        }
+        .phone-top {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            font-family: Inter, system-ui, sans-serif;
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            color: rgba(255,255,255,0.88);
+            text-shadow: 0 1px 6px rgba(0,0,0,0.6);
+        }
+        .phone-rec-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #facc15;
+            box-shadow: 0 0 8px #facc15;
+        }
+        .phone-bottom {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding-bottom: 10px;
+        }
+        .phone-shutter {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.92);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .phone-shutter::after {
+            content: '';
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.92);
+        }
+        /* Kartu Hasil Jepretan Foto Photobox di Akhir Scroll */
+        #photo-result-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 5;
+            background: radial-gradient(circle at center, rgba(20,18,28,0.42), rgba(10,10,16,0.82));
+            backdrop-filter: blur(6px);
+            padding: 18px;
+            box-sizing: border-box;
+        }
+        #photo-result-overlay.active {
+            pointer-events: auto;
+        }
+        .photostrip-card {
+            background: #faf9f6;
+            border-radius: 16px;
+            padding: 14px 14px 18px;
+            box-shadow: 0 28px 65px rgba(0,0,0,0.58), 0 0 0 1px rgba(255,255,255,0.2);
+            max-width: 275px;
+            width: 100%;
+            font-family: Inter, system-ui, sans-serif;
+            text-align: center;
+            will-change: transform, opacity;
+        }
+        .photostrip-frames {
+            display: block;
+        }
+        .photo-slot {
+            position: relative;
+            aspect-ratio: 3 / 4;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #27272a;
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+        }
+        .photo-slot canvas, .photo-slot img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .photostrip-footer {
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px;
+        }
+        .photostrip-brand {
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: 0.08em;
+            color: #18181b;
+        }
+        .photostrip-date {
+            font-size: 11px;
+            color: #71717a;
+            font-weight: 500;
+        }
+        /* Kartu Foto Mirror Selfie Asli yang Muncul Setelah Jepret lalu Turun */
+        #mirror-photo-drop {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 4;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .mirror-polaroid {
+            background: #fbfaf7;
+            padding: 12px 12px 18px;
+            border-radius: 14px;
+            box-shadow: 0 26px 60px rgba(0,0,0,0.52), 0 0 0 1px rgba(255,255,255,0.25);
+            max-width: 265px;
+            width: 100%;
+            font-family: Inter, system-ui, sans-serif;
+            text-align: center;
+            will-change: transform, opacity;
+        }
+        .mirror-polaroid-frame {
+            aspect-ratio: 3 / 4;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #18181b;
+        }
+        .mirror-polaroid-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .mirror-polaroid-cap {
+            margin-top: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #18181b;
+        }
+        .mirror-polaroid-sub {
+            margin-top: 2px;
+            font-size: 10px;
+            color: #71717a;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-wrap"></div>
+    <div id="phone-hud">
+        <div class="phone-corners"></div>
+        <div class="phone-top"><span class="phone-rec-dot"></span><span>MIRROR SELFIE · 1X</span></div>
+        <div class="phone-bottom"><div class="phone-shutter"></div></div>
+    </div>
+    <div id="camera-flash"></div>
+    <div id="mirror-photo-drop">
+        <div class="mirror-polaroid" id="mirror-polaroid-card">
+            <div class="mirror-polaroid-frame">
+                <img id="mirror-drop-img" src="foto mirror.jpeg" alt="Foto Mirror Selfie" />
+            </div>
+            <div class="mirror-polaroid-cap">MIRROR SELFIE · FOTOHOKKIƎ</div>
+            <div class="mirror-polaroid-sub">Cipto Park Cirebon</div>
+        </div>
+    </div>
+    <div id="photo-result-overlay">
+        <div class="photostrip-card" id="photobox-polaroid-card">
+            <div class="photostrip-frames">
+                <div class="photo-slot">
+                    <canvas id="result-canvas-2" width="360" height="480" style="display:none;"></canvas>
+                    <img id="result-img-2" src="foto di photobox.jpeg" alt="Photobox Studio" />
+                </div>
+            </div>
+            <div class="photostrip-footer">
+                <span class="photostrip-brand">FOTOHOKKIƎ</span>
+                <span class="photostrip-date">CIPTO PARK · 2026</span>
+            </div>
+        </div>
+    </div>
+    <div id="scroll-container"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ============================================================
+        // 1. SCENE, CAMERA, RENDERER, SKY SHADER & GOLDEN-HOUR LIGHTING
+        // ============================================================
+        const wrap = document.getElementById('canvas-wrap');
+        const flashEl = document.getElementById('camera-flash');
+        const phoneHudEl = document.getElementById('phone-hud');
+        const mirrorDropEl = document.getElementById('mirror-photo-drop');
+        const mirrorCardEl = document.getElementById('mirror-polaroid-card');
+        const photoOverlayEl = document.getElementById('photo-result-overlay');
+        const photoboxCardEl = document.getElementById('photobox-polaroid-card');
+
+        // Fallback otomatis ke ilustrasi canvas jika file foto tidak ditemukan
+        const pbImg = document.getElementById('result-img-2');
+        const pbCvs = document.getElementById('result-canvas-2');
+        pbImg.addEventListener('error', () => {
+            pbImg.style.display = 'none';
+            pbCvs.style.display = 'block';
+        });
+
+        // Ilustrasi Fallback Photobox
+        function drawDefaultResultIllustrations() {
+            const c2 = document.getElementById('result-canvas-2').getContext('2d');
+            c2.fillStyle = '#68675b'; c2.fillRect(0, 0, 175, 480);
+            c2.fillStyle = '#8b8a7d'; c2.fillRect(175, 0, 185, 480);
+            // Lantai kayu sudut bawah
+            c2.fillStyle = '#8c5a32';
+            c2.beginPath(); c2.moveTo(0, 415); c2.lineTo(175, 365); c2.lineTo(360, 425); c2.lineTo(360, 480); c2.lineTo(0, 480); c2.closePath(); c2.fill();
+            // Cowok (kiri, tinggi 174cm, pegang kacamata silver)
+            c2.fillStyle = '#18181b'; c2.fillRect(112, 275, 68, 145);
+            c2.fillStyle = '#f4f4f0'; c2.fillRect(108, 415, 32, 16); c2.fillRect(148, 418, 32, 16);
+            c2.fillStyle = '#dfd0b8'; c2.fillRect(104, 175, 84, 102);
+            c2.fillStyle = '#e7bc98'; c2.beginPath(); c2.arc(146, 138, 28, 0, Math.PI * 2); c2.fill();
+            c2.fillStyle = '#18181b'; c2.beginPath(); c2.arc(146, 126, 29, Math.PI, 0); c2.fill();
+            // Kacamata silver cowok
+            c2.fillStyle = '#d1d5db'; c2.fillRect(122, 132, 48, 14);
+            c2.fillStyle = '#09090b'; c2.fillRect(126, 135, 17, 8); c2.fillRect(149, 135, 17, 8);
+            // Cewek (kanan, 154cm, bersandar, kacamata silver)
+            c2.fillStyle = '#18181b'; c2.fillRect(228, 315, 60, 125);
+            c2.fillStyle = '#f4f4f0'; c2.fillRect(226, 435, 26, 14); c2.fillRect(262, 438, 26, 14);
+            c2.fillStyle = '#221815'; c2.beginPath(); c2.arc(258, 215, 34, 0, Math.PI * 2); c2.fill();
+            c2.fillRect(222, 215, 72, 100);
+            c2.fillStyle = '#f2ccb0'; c2.beginPath(); c2.arc(258, 215, 24, 0, Math.PI * 2); c2.fill();
+            c2.fillStyle = '#efe5d4'; c2.fillRect(220, 246, 76, 82);
+            c2.fillStyle = '#18181b'; c2.fillRect(246, 246, 24, 72);
+            c2.fillStyle = '#d1d5db'; c2.fillRect(236, 210, 44, 13);
+            c2.fillStyle = '#09090b'; c2.fillRect(240, 213, 15, 7); c2.fillRect(261, 213, 15, 7);
+        }
+        drawDefaultResultIllustrations();
+
+        // Inisialisasi Scene, Camera, Renderer, Golden-Hour Sky Shader & Pencahayaan
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xc9a38c);
+        scene.fog = new THREE.FogExp2(0xd8a88e, 0.011);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 140);
+        camera.position.set(-1.2, 2.55, 22.0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        wrap.appendChild(renderer.domElement);
+
+        // Golden-Hour Sunset Sky Dome Shader (smooth horizon gradient + warm sun scattering + drifting clouds)
+        const skyUniforms = {
+            uTime: { value: 0 },
+            uSunDir: { value: new THREE.Vector3(14, 18, 16).normalize() }
+        };
+        const skyDome = new THREE.Mesh(
+            new THREE.SphereGeometry(75, 32, 20),
+            new THREE.ShaderMaterial({
+                side: THREE.BackSide,
+                depthWrite: false,
+                uniforms: skyUniforms,
+                vertexShader: `
+                    varying vec3 vDir;
+                    void main() {
+                        vDir = normalize(position);
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform float uTime;
+                    uniform vec3 uSunDir;
+                    varying vec3 vDir;
+                    float hash21(vec2 p) {
+                        p = fract(p * vec2(127.1, 311.7));
+                        p += dot(p, p + 34.23);
+                        return fract(p.x * p.y);
+                    }
+                    float noise2(vec2 p) {
+                        vec2 i = floor(p);
+                        vec2 f = fract(p);
+                        f = f * f * (3.0 - 2.0 * f);
+                        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                                   mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+                    }
+                    float fbm(vec2 p) {
+                        float v = 0.0, a = 0.5;
+                        for (int i = 0; i < 4; i++) {
+                            v += a * noise2(p);
+                            p *= 2.04;
+                            a *= 0.5;
+                        }
+                        return v;
+                    }
+                    void main() {
+                        vec3 d = normalize(vDir);
+                        float h = clamp(d.y, 0.0, 1.0);
+                        vec3 zenith = vec3(0.28, 0.36, 0.58);
+                        vec3 midSky = vec3(0.76, 0.56, 0.58);
+                        vec3 horizon = vec3(0.95, 0.77, 0.63);
+                        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, h));
+                        col = mix(col, zenith, smoothstep(0.22, 0.85, h));
+                        float sunAmt = max(dot(d, uSunDir), 0.0);
+                        col += vec3(1.0, 0.80, 0.52) * pow(sunAmt, 10.0) * 0.34;
+                        col += vec3(1.0, 0.94, 0.82) * smoothstep(0.996, 0.9995, sunAmt) * 0.70;
+                        float cloudMask = smoothstep(0.05, 0.25, d.y) * smoothstep(0.85, 0.30, d.y);
+                        vec2 cuv = d.xz / (d.y + 0.35) * 1.3 + vec2(uTime * 0.007, uTime * 0.002);
+                        float cl = smoothstep(0.46, 0.76, fbm(cuv)) * cloudMask;
+                        col = mix(col, vec3(0.99, 0.88, 0.82), cl * 0.38);
+                        gl_FragColor = vec4(col, 1.0);
+                    }
+                `
+            })
+        );
+        scene.add(skyDome);
+
+        const hemiLight = new THREE.HemisphereLight(0xffe7d1, 0x4b4e63, 0.92);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffd2a6, 1.85);
+        sunLight.position.set(14, 18, 16);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.set(2048, 2048);
+        const sd = 22;
+        sunLight.shadow.camera.left = -sd;
+        sunLight.shadow.camera.right = sd;
+        sunLight.shadow.camera.top = sd;
+        sunLight.shadow.camera.bottom = -sd;
+        sunLight.shadow.bias = -0.00035;
+        sunLight.shadow.normalBias = 0.015;
+        scene.add(sunLight);
+
+        // Lampu Neon Landmark, Interior FOTOHOKKIE & Flash Studio Photobox
+        const ciptoNeonLight = new THREE.PointLight(0xe879f9, 1.5, 10, 1.4);
+        ciptoNeonLight.position.set(-4.5, 1.6, 15.2);
+        scene.add(ciptoNeonLight);
+
+        const hokkieSignLight = new THREE.PointLight(0xe879f9, 1.6, 8, 1.4);
+        hokkieSignLight.position.set(5.5, 3.0, 1.2);
+        scene.add(hokkieSignLight);
+
+        const interiorLight = new THREE.PointLight(0xfff6e5, 2.2, 9, 1.3);
+        interiorLight.position.set(5.5, 3.1, -2.3);
+        scene.add(interiorLight);
+
+        const boothLight = new THREE.PointLight(0xfff8eb, 1.9, 7, 1.35);
+        boothLight.position.set(5.5, 2.9, -6.1);
+        scene.add(boothLight);
+
+        const studioFlashLight = new THREE.PointLight(0xffffff, 0, 10, 1.2);
+        studioFlashLight.position.set(5.5, 2.1, -5.2);
+        scene.add(studioFlashLight);
+
+        // ============================================================
+        // 2. PROCEDURAL CANVAS TEXTURES
+        // ============================================================
+        function createAsphaltTextures() {
+            const c = document.createElement('canvas');
+            const b = document.createElement('canvas');
+            c.width = c.height = b.width = b.height = 512;
+            const ctx = c.getContext('2d');
+            const btx = b.getContext('2d');
+            ctx.fillStyle = '#3f424a'; ctx.fillRect(0, 0, 512, 512);
+            btx.fillStyle = '#666666'; btx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 6500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const v = 46 + Math.floor(Math.random() * 44);
+                ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+                ctx.fillRect(x, y, 2, 2);
+                const bv = 70 + Math.floor(Math.random() * 110);
+                btx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                btx.fillRect(x, y, 2, 2);
+            }
+            const map = new THREE.CanvasTexture(c);
+            const bumpMap = new THREE.CanvasTexture(b);
+            map.wrapS = map.wrapT = bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+            map.repeat.set(12, 10); bumpMap.repeat.set(12, 10);
+            map.colorSpace = THREE.SRGBColorSpace;
+            return { map, bumpMap };
+        }
+
+        function createCurbStripeTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 64;
+            const ctx = c.getContext('2d');
+            for (let i = 0; i < 8; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#18181b';
+                ctx.fillRect(i * 64, 0, 64, 64);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(5, 1);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createRedSlattedTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#d9381e';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = '#18181b';
+            for (let y = 0; y < 256; y += 32) {
+                ctx.fillRect(0, y, 256, 4);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createWhiteTileTextures() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#f5f5f4';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = '#d4d4d8';
+            ctx.lineWidth = 4;
+            for (let i = 0; i <= 4; i++) {
+                ctx.beginPath(); ctx.moveTo(i * 128, 0); ctx.lineTo(i * 128, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i * 128); ctx.lineTo(512, i * 128); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 3);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createWoodPlankTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 512;
+            const ctx = c.getContext('2d');
+            for (let y = 0; y < 512; y += 64) {
+                const v = (Math.random() - 0.5) * 20;
+                ctx.fillStyle = `rgb(${152 + v},${96 + v * 0.7},${50 + v * 0.4})`;
+                ctx.fillRect(0, y, 512, 61);
+                ctx.fillStyle = '#5c3418';
+                ctx.fillRect(0, y + 61, 512, 3);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createPlaidTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#e6d8c3';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = 'rgba(130, 112, 92, 0.25)';
+            for (let i = 0; i < 256; i += 64) {
+                ctx.fillRect(i + 12, 0, 16, 256);
+                ctx.fillRect(0, i + 12, 256, 16);
+            }
+            ctx.fillStyle = 'rgba(32, 28, 25, 0.72)';
+            for (let i = 0; i < 256; i += 64) {
+                ctx.fillRect(i + 6, 0, 3, 256);
+                ctx.fillRect(i + 34, 0, 2, 256);
+                ctx.fillRect(0, i + 6, 256, 3);
+                ctx.fillRect(0, i + 34, 256, 2);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createCiptoParkSignTexture() {
+            const c = document.createElement('canvas');
+            c.width = 1024; c.height = 384;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 1024, 384);
+            const letters = [
+                { ch: 'C', col: '#22d3ee', x: 160 },
+                { ch: 'I', col: '#ef4444', x: 340 },
+                { ch: 'P', col: '#facc15', x: 485 },
+                { ch: 'T', col: '#34d399', x: 660 },
+                { ch: 'O', col: '#e879f9', x: 840 }
+            ];
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '900 190px Inter, sans-serif';
+            letters.forEach(l => {
+                ctx.shadowColor = l.col;
+                ctx.shadowBlur = 28;
+                ctx.fillStyle = l.col;
+                ctx.fillText(l.ch, l.x, 155);
+            });
+            ctx.font = '900 72px Inter, sans-serif';
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 20;
+            ctx.fillStyle = '#ff4d4d';
+            ctx.fillText('P A R K', 760, 305);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createNeonSignTexture(text, color, glowColor) {
+            const c = document.createElement('canvas');
+            c.width = 1024; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 1024, 256);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '900 102px Inter, sans-serif';
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = 32;
+            ctx.strokeStyle = glowColor;
+            ctx.lineWidth = 10;
+            ctx.strokeText(text, 512, 130);
+            ctx.fillStyle = color;
+            ctx.fillText(text, 512, 130);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createBookingPosterTexture() {
+            const c = document.createElement('canvas');
+            c.width = 384; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#6d28d9';
+            ctx.fillRect(0, 0, 384, 512);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.font = '900 32px Inter, sans-serif';
+            ctx.fillText('JANGAN CUMA', 192, 72);
+            ctx.fillText('DILIAT!', 192, 112);
+            ctx.fillStyle = '#fde047';
+            ctx.font = '900 34px Inter, sans-serif';
+            ctx.fillText('YUK BOOKING!', 192, 158);
+            // Frame foto ilustrasi
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(82, 200, 220, 220);
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillRect(96, 214, 192, 165);
+            ctx.fillStyle = '#6d28d9';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.fillText('FOTOHOKKIE', 192, 468);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createSotoSegerTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(0, 0, 512, 256);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(256, 78, 36, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.font = '900 54px Inter, sans-serif';
+            ctx.fillText('SOTO SEGER', 256, 175);
+            ctx.font = '600 24px Inter, sans-serif';
+            ctx.fillText('HJ. CAHYATI', 256, 218);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createPhotoStripWallTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 512, 512);
+            const cols = ['#fecdd3', '#bfdbfe', '#fef08a', '#bbf7d0', '#e9d5ff'];
+            for (let r = 0; r < 3; r++) {
+                for (let col = 0; col < 5; col++) {
+                    ctx.fillStyle = cols[(r * 5 + col) % cols.length];
+                    ctx.fillRect(26 + col * 94, 30 + r * 155, 74, 130);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(32 + col * 94, 38 + r * 155, 62, 48);
+                    ctx.fillRect(32 + col * 94, 92 + r * 155, 62, 48);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        // Layar Dinamis Photobox (Countdown & Smile)
+        const boothScreenCanvas = document.createElement('canvas');
+        boothScreenCanvas.width = 512; boothScreenCanvas.height = 384;
+        const boothScreenCtx = boothScreenCanvas.getContext('2d');
+        const boothScreenTex = new THREE.CanvasTexture(boothScreenCanvas);
+        boothScreenTex.colorSpace = THREE.SRGBColorSpace;
+        let lastBoothScreenState = '';
+
+        function updateBoothScreen(stateText, subText, accent = '#e879f9') {
+            const key = stateText + '|' + subText;
+            if (key === lastBoothScreenState) return;
+            lastBoothScreenState = key;
+            const ctx = boothScreenCtx;
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 0, 512, 384);
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 10;
+            ctx.strokeRect(14, 14, 484, 356);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '900 108px Inter, sans-serif';
+            ctx.fillText(stateText, 256, 175);
+            ctx.fillStyle = accent;
+            ctx.font = 'bold 34px Inter, sans-serif';
+            ctx.fillText(subText, 256, 295);
+            boothScreenTex.needsUpdate = true;
+        }
+        updateBoothScreen('READY', 'FOTOHOKKIƎ');
+
+        // ============================================================
+        // 3. SHADERS, ENVIRONMENT: CIPTO PARK, PARKING LOT & SHOPHOUSES
+        // ============================================================
+        function createCafeGlassMaterial() {
+            return new THREE.ShaderMaterial({
+                transparent: true,
+                depthWrite: false,
+                side: THREE.DoubleSide,
+                uniforms: {
+                    uTint: { value: new THREE.Color(0xdcf1ff) },
+                    uWarm: { value: new THREE.Color(0xffe0b8) }
+                },
+                vertexShader: `
+                    varying vec3 vNormalW;
+                    varying vec3 vWorldPos;
+                    varying vec2 vUv;
+                    void main() {
+                        vUv = uv;
+                        vec4 wp = modelMatrix * vec4(position, 1.0);
+                        vWorldPos = wp.xyz;
+                        vNormalW = normalize(mat3(modelMatrix) * normal);
+                        gl_Position = projectionMatrix * viewMatrix * wp;
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 uTint;
+                    uniform vec3 uWarm;
+                    varying vec3 vNormalW;
+                    varying vec3 vWorldPos;
+                    varying vec2 vUv;
+                    void main() {
+                        vec3 V = normalize(cameraPosition - vWorldPos);
+                        vec3 N = normalize(vNormalW);
+                        if (!gl_FrontFacing) N = -N;
+                        float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+                        float fres = pow(1.0 - ndotv, 2.4);
+                        float sweep = smoothstep(0.32, 0.55, sin((vUv.x * 0.8 + vUv.y * 0.6) * 5.0 + 0.7)) * 0.12;
+                        vec3 col = mix(uTint, vec3(0.96, 0.99, 1.0), fres * 0.72 + sweep);
+                        col = mix(col, uWarm, (1.0 - fres) * 0.22);
+                        float alpha = clamp(0.12 + fres * 0.34 + sweep * 0.4, 0.0, 0.55);
+                        gl_FragColor = vec4(col, alpha);
+                    }
+                `
+            });
+        }
+
+        function createBulbHaloMaterial(hexColor = 0xffcb66, intensity = 0.5) {
+            return new THREE.ShaderMaterial({
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                uniforms: {
+                    uColor: { value: new THREE.Color(hexColor) },
+                    uIntensity: { value: intensity }
+                },
+                vertexShader: `
+                    varying vec2 vUv;
+                    void main() {
+                        vUv = uv;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 uColor;
+                    uniform float uIntensity;
+                    varying vec2 vUv;
+                    void main() {
+                        float r = length(vUv - 0.5) * 2.0;
+                        float bound = 1.0 - smoothstep(0.75, 0.98, r);
+                        float glow = exp(-r * r * 4.5) * bound * uIntensity;
+                        gl_FragColor = vec4(uColor * glow, glow);
+                    }
+                `
+            });
+        }
+
+        function makeBeveledRectShape(w, d, r) {
+            const hw = w / 2, hd = d / 2;
+            const cr = Math.min(r, hw * 0.48, hd * 0.48);
+            const s = new THREE.Shape();
+            s.moveTo(-hw + cr, -hd);
+            s.lineTo(hw - cr, -hd);
+            s.quadraticCurveTo(hw, -hd, hw, -hd + cr);
+            s.lineTo(hw, hd - cr);
+            s.quadraticCurveTo(hw, hd, hw - cr, hd);
+            s.lineTo(-hw + cr, hd);
+            s.quadraticCurveTo(-hw, hd, -hw, hd - cr);
+            s.lineTo(-hw, -hd + cr);
+            s.quadraticCurveTo(-hw, -hd, -hw + cr, -hd);
+            return s;
+        }
+
+        function makeBeveledSlab(w, h, d, r = 0.03, bevel = 0.01) {
+            const shape = makeBeveledRectShape(Math.max(0.02, w - bevel * 2), Math.max(0.02, d - bevel * 2), r);
+            const geo = new THREE.ExtrudeGeometry(shape, {
+                depth: Math.max(0.004, h - bevel * 2),
+                bevelEnabled: true,
+                bevelThickness: bevel,
+                bevelSize: bevel,
+                bevelSegments: 2,
+                curveSegments: 8
+            });
+            geo.rotateX(-Math.PI / 2);
+            geo.center();
+            return geo;
+        }
+
+        const asphaltTex = createAsphaltTextures();
+        const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltTex.map, bumpMap: asphaltTex.bumpMap, bumpScale: 0.03, roughness: 0.88 });
+        const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.84 });
+        const curbStoneMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.8 });
+        const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.82 });
+        const metalBlackMat = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.34, metalness: 0.68 });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.18, metalness: 0.88 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a84f, roughness: 0.24, metalness: 0.84 });
+        const glassMat = createCafeGlassMaterial();
+        const redSlattedMat = new THREE.MeshStandardMaterial({ map: createRedSlattedTexture(), roughness: 0.65 });
+        const whiteTileMat = new THREE.MeshStandardMaterial({ map: createWhiteTileTextures(), roughness: 0.32 });
+        const boothLeftWallMat = new THREE.MeshStandardMaterial({ color: 0x67655a, roughness: 0.92 });
+        const boothWallMat = new THREE.MeshStandardMaterial({ color: 0x7a786c, roughness: 0.90 });
+        const boothFloorMat = new THREE.MeshStandardMaterial({ map: createWoodPlankTexture(), roughness: 0.52 });
+
+        const world = new THREE.Group();
+        scene.add(world);
+
+        // Aspal Parkiran & Jalan Raya
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(70, 50), asphaltMat);
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0, 12);
+        road.receiveShadow = true;
+        world.add(road);
+
+        // Trotoar depan deretan ruko (z = 0..3.6, y = 0..0.14) + Bevel curb edging + Ramp akses parkiran
+        const sidewalk = new THREE.Mesh(makeBeveledSlab(36, 0.14, 3.6, 0.04, 0.015), sidewalkMat);
+        sidewalk.position.set(-1, 0.07, 1.8);
+        sidewalk.receiveShadow = true;
+        world.add(sidewalk);
+        const sidewalkCurb = new THREE.Mesh(new THREE.BoxGeometry(36, 0.145, 0.14), curbStoneMat);
+        sidewalkCurb.position.set(-1, 0.0725, 3.56);
+        sidewalkCurb.receiveShadow = true;
+        world.add(sidewalkCurb);
+        // Expansion seams along sidewalk
+        for (let sx = -14; sx <= 12; sx += 2.6) {
+            const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.144, 3.5), curbStoneMat);
+            seam.position.set(sx, 0.072, 1.8);
+            world.add(seam);
+        }
+
+        // Pembatas Parkir Kuning-Hitam + Rumput Hijau (berhenti di x = +2.2 agar ada akses masuk luas di kanan!)
+        const curbMat = new THREE.MeshStandardMaterial({ map: createCurbStripeTexture(), roughness: 0.75 });
+        const dividerCurb = new THREE.Mesh(makeBeveledSlab(15.2, 0.22, 0.85, 0.12, 0.02), curbMat);
+        dividerCurb.position.set(-5.4, 0.11, 9.2);
+        dividerCurb.castShadow = true; dividerCurb.receiveShadow = true;
+        world.add(dividerCurb);
+
+        const dividerGrass = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.08, 0.62), new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.95 }));
+        dividerGrass.position.set(-5.4, 0.23, 9.2);
+        world.add(dividerGrass);
+
+        // Garis Parkir Kuning + Concrete Wheel-Stopper Bumpers (z = 4.45)
+        const yellowLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        for (let i = -8.2; i <= 8.2; i += 2.15) {
+            const line = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 3.35), yellowLineMat);
+            line.rotation.x = -Math.PI / 2;
+            line.position.set(i, 0.012, 6.0);
+            world.add(line);
+            if (i < 7.5) {
+                const stopper = new THREE.Mesh(makeBeveledSlab(1.15, 0.10, 0.14, 0.02, 0.015), curbStoneMat);
+                stopper.position.set(i + 1.075, 0.05, 4.55);
+                stopper.castShadow = true; stopper.receiveShadow = true;
+                world.add(stopper);
+            }
+        }
+
+        // --- IKON LANDMARK "CIPTO PARK" DI BUNDARAN DEPAN ---
+        const landmark = new THREE.Group();
+        landmark.position.set(-4.5, 0, 14.2);
+        world.add(landmark);
+
+        const islandBase = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.92, 0.36, 36), sidewalkMat);
+        islandBase.position.y = 0.18; islandBase.receiveShadow = true; islandBase.castShadow = true;
+        landmark.add(islandBase);
+        const islandRim = new THREE.Mesh(new THREE.TorusGeometry(2.84, 0.06, 10, 36), curbStoneMat);
+        islandRim.rotation.x = Math.PI / 2; islandRim.position.y = 0.34;
+        landmark.add(islandRim);
+
+        const islandGrass = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32), new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.95 }));
+        islandGrass.position.y = 0.38;
+        landmark.add(islandGrass);
+
+        // Dinding latar batu ber-plinth di belakang huruf
+        const signPlinth = new THREE.Mesh(makeBeveledSlab(4.6, 0.22, 0.55, 0.04, 0.02), curbStoneMat);
+        signPlinth.position.set(0, 0.45, -0.35); landmark.add(signPlinth);
+        const signWall = new THREE.Mesh(makeBeveledSlab(4.4, 1.38, 0.36, 0.04, 0.02), new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.88 }));
+        signWall.position.set(0, 1.15, -0.35); signWall.castShadow = true;
+        landmark.add(signWall);
+
+        // Papan Neon "CIPTO PARK" warna-warni menyala
+        const ciptoSignMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(4.8, 1.8),
+            new THREE.MeshBasicMaterial({ map: createCiptoParkSignTexture(), transparent: true, side: THREE.DoubleSide })
+        );
+        ciptoSignMesh.position.set(0, 1.28, -0.14);
+        landmark.add(ciptoSignMesh);
+
+        // Dua Kanopi Daun Raksasa dengan tulang rusuk baja
+        const poleMain = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 3.25, 14), metalBlackMat);
+        poleMain.position.set(0, 1.82, -0.45);
+        landmark.add(poleMain);
+
+        function createLeafCanopy(dir) {
+            const g = new THREE.Group();
+            const leafGeo = new THREE.SphereGeometry(1.72, 18, 12);
+            leafGeo.scale(1.45, 0.075, 0.55);
+            const leaf = new THREE.Mesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x27363b, metalness: 0.55, roughness: 0.35 }));
+            leaf.position.set(dir * 1.9, 0.4, 0);
+            leaf.rotation.z = dir * 0.28;
+            leaf.castShadow = true;
+            g.add(leaf);
+            const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 3.6, 8), metalBlackMat);
+            rib.rotation.z = Math.PI / 2 - dir * 0.28;
+            rib.position.set(dir * 1.75, 0.34, 0);
+            g.add(rib);
+            return g;
+        }
+        const leafL = createLeafCanopy(-1); leafL.position.set(0, 3.0, -0.45); landmark.add(leafL);
+        const leafR = createLeafCanopy(1); leafR.position.set(0, 3.0, -0.45); landmark.add(leafR);
+
+        // Tanaman palem mini di tengah pulau
+        for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            const frond = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 1.18), new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.72 }));
+            frond.position.set(Math.cos(a) * 0.46, 1.48, -0.3 + Math.sin(a) * 0.46);
+            frond.rotation.y = -a + Math.PI / 2;
+            frond.rotation.x = 0.42;
+            landmark.add(frond);
+        }
+
+        // Lampu Jalan Vintage + Halo + Overhead Festoon String Lights
+        const streetHalos = [];
+        const lampXs = [-8.5, -2.5, 2.8, 8.2];
+        function addStreetLamp(x, z) {
+            const g = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.42, 12), metalBlackMat);
+            base.position.y = 0.21; g.add(base);
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 3.55, 12), metalBlackMat);
+            p.position.y = 1.8; p.castShadow = true; g.add(p);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.055, 0.055), metalBlackMat);
+            bar.position.y = 3.5; g.add(bar);
+            for (const dx of [-0.34, 0.34]) {
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.09, 12), metalBlackMat);
+                cap.position.set(dx, 3.74, 0); g.add(cap);
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffc864, emissiveIntensity: 1.55 }));
+                bulb.position.set(dx, 3.63, 0); g.add(bulb);
+                const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), createBulbHaloMaterial(0xffcf70, 0.45));
+                halo.position.set(dx, 3.63, 0); g.add(halo);
+                streetHalos.push(halo);
+            }
+            g.position.set(x, 0.14, z);
+            world.add(g);
+        }
+        lampXs.forEach(lx => addStreetLamp(lx, 3.25));
+
+        // String lights connecting street lamps cleanly
+        const festoonBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff6d6, emissive: 0xffd073, emissiveIntensity: 1.4 });
+        for (let i = 0; i < lampXs.length - 1; i++) {
+            const x0 = lampXs[i], x1 = lampXs[i + 1];
+            const pts = [];
+            for (let s = 0; s <= 12; s++) {
+                const u = s / 12;
+                const sag = Math.sin(u * Math.PI) * 0.42;
+                const px = THREE.MathUtils.lerp(x0, x1, u);
+                const py = 3.64 - sag;
+                pts.push(new THREE.Vector3(px, py, 3.25));
+                if (s > 0 && s < 12 && s % 2 === 0) {
+                    const fb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), festoonBulbMat);
+                    fb.position.set(px, py - 0.04, 3.25);
+                    world.add(fb);
+                }
+            }
+            const cordCurve = new THREE.CatmullRomCurve3(pts);
+            const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 16, 0.009, 6, false), metalBlackMat);
+            world.add(cord);
+        }
+
+        // Mobil Parkir di kiri (dengan kaca depan/samping, lampu depan/belakang, pelek roda)
+        function addParkedCar(x, z, colorHex) {
+            const car = new THREE.Group();
+            const body = new THREE.Mesh(makeBeveledSlab(1.76, 0.72, 3.75, 0.16, 0.06), new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.52, roughness: 0.34 }));
+            body.position.y = 0.58; body.castShadow = true; car.add(body);
+            const cabin = new THREE.Mesh(makeBeveledSlab(1.46, 0.58, 1.92, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.18 }));
+            cabin.position.set(0, 1.20, -0.14); cabin.castShadow = true; car.add(cabin);
+            const hlMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, emissive: 0xffe4a0, emissiveIntensity: 0.6 });
+            for (const hx of [-0.62, 0.62]) {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.06), hlMat);
+                hl.position.set(hx, 0.62, -1.87); car.add(hl);
+            }
+            for (const [wx, wz] of [[-0.86, 1.12], [0.86, 1.12], [-0.86, -1.12], [0.86, -1.12]]) {
+                const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), metalBlackMat);
+                w.rotation.z = Math.PI / 2; w.position.set(wx, 0.32, wz); car.add(w);
+                const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.23, 12), chromeMat);
+                rim.rotation.z = Math.PI / 2; rim.position.set(wx, 0.32, wz); car.add(rim);
+            }
+            car.position.set(x, 0, z);
+            world.add(car);
+        }
+        addParkedCar(-7.1, 6.1, 0x2563eb);
+        addParkedCar(-4.95, 6.1, 0xd4d4d8);
+        addParkedCar(-2.8, 6.1, 0x27272a);
+        addParkedCar(-0.65, 6.1, 0x991b1b);
+
+        // --- DERETAN RUKO GAYA EROPA CIPTO PARK (Z = 0, Tanpa Celah Antar Ruko) ---
+        function makeGableRoofMesh(width, peakH, depth, mat) {
+            const s = new THREE.Shape();
+            s.moveTo(-width / 2, 0);
+            s.lineTo(width / 2, 0);
+            s.lineTo(0, peakH);
+            s.closePath();
+            const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+            geo.translate(0, 0, -depth);
+            return new THREE.Mesh(geo, mat);
+        }
+
+        function addEuropeanShophouse(x, width, colorHex, styleType) {
+            const g = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.78 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(width, 4.4, 5.0), mat);
+            body.position.set(0, 2.2, -2.5); body.castShadow = true; body.receiveShadow = true; g.add(body);
+
+            // Cornice band putih horizontal
+            const cornice = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.14, 0.18), whiteWallMat);
+            cornice.position.set(0, 4.38, 0.02); g.add(cornice);
+
+            // Atap gable segitiga/tangga sejajar fasad (tidak menembus!)
+            if (styleType === 'gable') {
+                const gable = makeGableRoofMesh(width, 1.55, 4.9, mat);
+                gable.position.set(0, 4.4, 0); gable.castShadow = true; g.add(gable);
+                const trimL = new THREE.Mesh(new THREE.BoxGeometry(width * 0.58, 0.10, 0.22), whiteWallMat);
+                trimL.position.set(-width * 0.25, 5.18, 0.02); trimL.rotation.z = Math.atan2(1.55, width * 0.5); g.add(trimL);
+                const trimR = new THREE.Mesh(new THREE.BoxGeometry(width * 0.58, 0.10, 0.22), whiteWallMat);
+                trimR.position.set(width * 0.25, 5.18, 0.02); trimR.rotation.z = -Math.atan2(1.55, width * 0.5); g.add(trimR);
+            } else if (styleType === 'stepped') {
+                const s1 = new THREE.Mesh(new THREE.BoxGeometry(width * 0.78, 0.65, 0.35), mat);
+                s1.position.set(0, 4.72, -0.15); g.add(s1);
+                const s2 = new THREE.Mesh(new THREE.BoxGeometry(width * 0.48, 0.55, 0.35), mat);
+                s2.position.set(0, 5.32, -0.15); g.add(s2);
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(width * 0.52, 0.08, 0.4), whiteWallMat);
+                cap.position.set(0, 5.62, -0.15); g.add(cap);
+            }
+
+            // Jendela atas bermullion & sill + storefront kaca + awning bawah
+            for (const wx of [-width * 0.24, width * 0.24]) {
+                const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 0.10), whiteWallMat);
+                winFrame.position.set(wx, 3.1, 0.02); g.add(winFrame);
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.80, 1.00, 0.12), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.22, metalness: 0.25 }));
+                win.position.set(wx, 3.1, 0.03); g.add(win);
+            }
+            const storefrontGlass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.7, 2.05, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.4 }));
+            storefrontGlass.position.set(0, 1.12, 0.02); g.add(storefrontGlass);
+            const shopAwning = new THREE.Mesh(makeBeveledSlab(width - 0.35, 0.12, 0.55, 0.02, 0.01), metalBlackMat);
+            shopAwning.position.set(0, 2.34, 0.24); shopAwning.rotation.x = 0.22; shopAwning.castShadow = true; g.add(shopAwning);
+
+            const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.4, 0.32), whiteWallMat);
+            pillarL.position.set(-width / 2 + 0.14, 1.2, 0.06); g.add(pillarL);
+            const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.4, 0.32), whiteWallMat);
+            pillarR.position.set(width / 2 - 0.14, 1.2, 0.06); g.add(pillarR);
+
+            g.position.set(x, 0.14, 0);
+            world.add(g);
+            return g;
+        }
+
+        // Kiri ke kanan saling merapat rapi (-13.5 .. +3.2)
+        addEuropeanShophouse(-11.5, 4.0, 0xb91c1c, 'gable');
+        addEuropeanShophouse(-7.5, 4.0, 0x5c7c6a, 'stepped');
+        const sotoShop = addEuropeanShophouse(-3.3, 4.4, 0x15803d, 'flat');
+        const sotoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.65), new THREE.MeshBasicMaterial({ map: createSotoSegerTexture() }));
+        sotoSign.position.set(0, 3.25, 0.08); sotoShop.add(sotoSign);
+        addEuropeanShophouse(1.05, 4.3, 0xd88c8c, 'flat');
+
+        // ============================================================
+        // 4. RUKO MERAH PALING KANAN: FOTOHOKKIE + LIVE MIRROR + PHOTOBOX
+        // ============================================================
+        const hokkie = new THREE.Group();
+        hokkie.position.set(5.5, 0.14, 0); // Pusat x = 5.5, lebar = 4.6 (x = 3.2 .. 7.8)
+        world.add(hokkie);
+
+        // Lantai keramik putih interior (z = 0 sampai -4.65)
+        const shopFloor = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.1, 4.8), whiteTileMat);
+        shopFloor.position.set(0, -0.04, -2.35); shopFloor.receiveShadow = true; hokkie.add(shopFloor);
+
+        // Dinding Fasad Merah Bergaris Hitam
+        const facadeTop = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.95, 0.25), redSlattedMat);
+        facadeTop.position.set(0, 3.45, 0); facadeTop.castShadow = true; hokkie.add(facadeTop);
+
+        const facadeL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.5, 0.25), redSlattedMat);
+        facadeL.position.set(-2.08, 1.25, 0); hokkie.add(facadeL);
+        const facadeR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.5, 0.25), redSlattedMat);
+        facadeR.position.set(2.08, 1.25, 0); hokkie.add(facadeR);
+
+        // Atap Gable Merah Belanda sejajar fasad + coping putih
+        const redRoof = makeGableRoofMesh(4.6, 1.65, 7.6, redSlattedMat);
+        redRoof.position.set(0, 4.42, 0.12); redRoof.castShadow = true; hokkie.add(redRoof);
+        const redTrimL = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.10, 0.26), whiteWallMat);
+        redTrimL.position.set(-1.15, 5.25, 0.04); redTrimL.rotation.z = Math.atan2(1.65, 2.3); hokkie.add(redTrimL);
+        const redTrimR = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.10, 0.26), whiteWallMat);
+        redTrimR.position.set(1.15, 5.25, 0.04); redTrimR.rotation.z = -Math.atan2(1.65, 2.3); hokkie.add(redTrimR);
+
+        // Kanopi Lengkungan Hitam + Sign Box Neon "FOTOHOKKIƎ"
+        const archGeo = new THREE.CylinderGeometry(1.88, 1.88, 0.38, 32, 1, false, 0, Math.PI);
+        const archMesh = new THREE.Mesh(archGeo, metalBlackMat);
+        archMesh.rotation.z = Math.PI / 2;
+        archMesh.rotation.y = Math.PI / 2;
+        archMesh.position.set(0, 2.45, 0.18);
+        archMesh.castShadow = true;
+        hokkie.add(archMesh);
+
+        const hokkieSignBack = new THREE.Mesh(makeBeveledSlab(3.25, 0.84, 0.12, 0.06, 0.02), metalBlackMat);
+        hokkieSignBack.rotation.x = Math.PI / 2;
+        hokkieSignBack.position.set(0, 3.12, 0.20);
+        hokkie.add(hokkieSignBack);
+        const hokkieSign = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.1, 0.78),
+            new THREE.MeshBasicMaterial({ map: createNeonSignTexture('FOTOHOKKIƎ', '#ffffff', '#e879f9'), transparent: true })
+        );
+        hokkieSign.position.set(0, 3.12, 0.27);
+        hokkie.add(hokkieSign);
+
+        // Cermin Cembung Merah + Arm & Flange di pojok kanan luar FOTOHOKKIE
+        const convexM = new THREE.Group();
+        convexM.add(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 12, 24), new THREE.MeshStandardMaterial({ color: 0xdc2626 })));
+        const convexGlass = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12, 0, Math.PI * 2, 0, Math.PI / 3), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.95, roughness: 0.05 }));
+        convexGlass.rotation.x = Math.PI / 2; convexGlass.position.z = -0.09; convexM.add(convexGlass);
+        const cmArm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.25, 8), metalBlackMat);
+        cmArm.rotation.x = Math.PI / 2; cmArm.position.z = -0.14; convexM.add(cmArm);
+        convexM.position.set(2.15, 2.45, 0.28); convexM.rotation.y = -0.35;
+        hokkie.add(convexM);
+
+        // Jendela Kaca Kiri + Mullions Aluminium + Sill + Poster Ungu
+        const shopWin = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 2.42), glassMat);
+        shopWin.position.set(-0.56, 1.22, 0.02); hokkie.add(shopWin);
+        const winSill = new THREE.Mesh(makeBeveledSlab(2.62, 0.06, 0.28, 0.01, 0.008), metalBlackMat);
+        winSill.position.set(-0.56, 0.03, 0.04); hokkie.add(winSill);
+        const winFrameMid = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.48, 0.08), metalBlackMat);
+        winFrameMid.position.set(-0.56, 1.24, 0.02); hokkie.add(winFrameMid);
+
+        const bookingPoster = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.28), new THREE.MeshBasicMaterial({ map: createBookingPosterTexture() }));
+        bookingPoster.position.set(0.08, 1.38, 0.05); hokkie.add(bookingPoster);
+
+        // Pot tanaman dekoratif di kiri pintu masuk
+        const entryPot = new THREE.Group();
+        const ePotMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.34, 16), whiteWallMat);
+        ePotMesh.position.y = 0.17; ePotMesh.castShadow = true; entryPot.add(ePotMesh);
+        for (let b = 0; b < 5; b++) {
+            const a = (b / 5) * Math.PI * 2;
+            const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.7 }));
+            leaf.scale.set(1.0, 1.4, 0.7);
+            leaf.position.set(Math.cos(a) * 0.08, 0.42 + (b % 2) * 0.08, Math.sin(a) * 0.08);
+            entryPot.add(leaf);
+        }
+        entryPot.position.set(-2.05, 0, 0.45); hokkie.add(entryPot);
+
+        // --- CERMIN LENGKUNG BERDIRI DI LUAR DEPAN KIRI FOTOHOKKIE (Real-Time Planar Mirror RT!) ---
+        function createCirebonMuralTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(0, 0, 512, 320);
+            // Awan & siluet kota Cirebon di latar mural
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath(); ctx.arc(110, 80, 42, 0, Math.PI * 2); ctx.arc(165, 86, 36, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#dc2626';
+            ctx.font = '900 84px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.save();
+            ctx.translate(256, 178);
+            ctx.scale(-1, 1);
+            ctx.fillText('CIREBON', 0, 0);
+            ctx.restore();
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(0, 260, 512, 95);
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillRect(0, 355, 512, 157);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        const outdoorMirror = new THREE.Group();
+        outdoorMirror.position.set(-1.35, 0, 0.62); // World: x = 4.15, y = 0.14, z = 0.62
+        hokkie.add(outdoorMirror);
+
+        // Bingkai lengkung (arch) cermin berdiri + penyangga belakang
+        const archMirrorShape = new THREE.Shape();
+        archMirrorShape.moveTo(-0.46, 0.02);
+        archMirrorShape.lineTo(-0.46, 1.32);
+        archMirrorShape.absarc(0, 1.32, 0.46, Math.PI, 0, true);
+        archMirrorShape.lineTo(0.46, 0.02);
+        archMirrorShape.closePath();
+
+        const archHole = new THREE.Path();
+        archHole.moveTo(-0.41, 0.07);
+        archHole.lineTo(-0.41, 1.32);
+        archHole.absarc(0, 1.32, 0.41, Math.PI, 0, true);
+        archHole.lineTo(0.41, 0.07);
+        archHole.closePath();
+        archMirrorShape.holes.push(archHole);
+
+        const archFrameMesh = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(archMirrorShape, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, curveSegments: 24 }),
+            chromeMat
+        );
+        archFrameMesh.position.z = -0.025;
+        archFrameMesh.castShadow = true;
+        outdoorMirror.add(archFrameMesh);
+
+        // Panel belakang cermin + kaki penyangga belakang
+        const archBackShape = new THREE.Shape();
+        archBackShape.moveTo(-0.42, 0.06);
+        archBackShape.lineTo(-0.42, 1.32);
+        archBackShape.absarc(0, 1.32, 0.42, Math.PI, 0, true);
+        archBackShape.lineTo(0.42, 0.06);
+        archBackShape.closePath();
+        const archBackMesh = new THREE.Mesh(new THREE.ShapeGeometry(archBackShape, 24), metalBlackMat);
+        archBackMesh.position.z = -0.028; archBackMesh.rotation.y = Math.PI;
+        outdoorMirror.add(archBackMesh);
+        for (const lx of [-0.34, 0.34]) {
+            const standLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.85, 8), metalBlackMat);
+            standLeg.position.set(lx, 0.40, -0.18); standLeg.rotation.x = -0.35;
+            outdoorMirror.add(standLeg);
+        }
+
+        // Live Planar Mirror Reflection RenderTarget + Camera + Shader (Zero Ghost Meshes!)
+        const mirrorRT = new THREE.WebGLRenderTarget(640, 860, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+        const mirrorCam = new THREE.PerspectiveCamera(48, 640 / 860, 0.1, 80);
+        const mirrorUniforms = {
+            tReflect: { value: mirrorRT.texture },
+            uMirrorMatrix: { value: new THREE.Matrix4() }
+        };
+
+        const archGlassShape = new THREE.Shape();
+        archGlassShape.moveTo(-0.41, 0.07);
+        archGlassShape.lineTo(-0.41, 1.32);
+        archGlassShape.absarc(0, 1.32, 0.41, Math.PI, 0, true);
+        archGlassShape.lineTo(0.41, 0.07);
+        archGlassShape.closePath();
+        const archGlassMat = new THREE.ShaderMaterial({
+            uniforms: mirrorUniforms,
+            vertexShader: `
+                uniform mat4 uMirrorMatrix;
+                varying vec4 vProj;
+                varying vec2 vLocalPos;
+                void main() {
+                    vLocalPos = position.xy;
+                    vec4 wp = modelMatrix * vec4(position, 1.0);
+                    vProj = uMirrorMatrix * wp;
+                    gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D tReflect;
+                varying vec4 vProj;
+                varying vec2 vLocalPos;
+                void main() {
+                    vec2 uv = (vProj.xy / max(0.0001, vProj.w)) * 0.5 + 0.5;
+                    vec3 refl = texture2D(tReflect, clamp(uv, 0.002, 0.998)).rgb;
+                    // Subtle glass specular tint along top-left edge
+                    float glint = smoothstep(0.55, 0.95, sin((vLocalPos.x * 2.2 + vLocalPos.y * 1.4) * 2.5)) * 0.07;
+                    vec3 col = mix(refl, vec3(0.92, 0.97, 1.0), 0.06) + vec3(glint);
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `
+        });
+        const archGlassMesh = new THREE.Mesh(new THREE.ShapeGeometry(archGlassShape, 24), archGlassMat);
+        archGlassMesh.position.z = 0.02;
+        outdoorMirror.add(archGlassMesh);
+
+        // Backdrop Mural Cirebon KHUSUS untuk pantulan cermin (hanya aktif saat mirrorCam me-render!)
+        const cirebonMuralBackdrop = new THREE.Mesh(
+            new THREE.PlaneGeometry(5.2, 3.6),
+            new THREE.MeshBasicMaterial({ map: createCirebonMuralTexture(), side: THREE.DoubleSide })
+        );
+        cirebonMuralBackdrop.position.set(4.15, 1.55, 3.35);
+        cirebonMuralBackdrop.rotation.y = Math.PI; // menghadap -Z ke arah cermin
+        cirebonMuralBackdrop.visible = false;
+        scene.add(cirebonMuralBackdrop);
+
+        // Pintu Kaca Berengsel di Kanan ("BUKA / OPEN")
+        const shopDoorPivot = new THREE.Group();
+        shopDoorPivot.position.set(1.85, 0, 0.04);
+        const doorGlassPane = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 2.38), glassMat);
+        doorGlassPane.position.set(-0.53, 1.19, 0); shopDoorPivot.add(doorGlassPane);
+        const doorBarL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.42, 0.07), metalBlackMat);
+        doorBarL.position.set(-1.05, 1.21, 0); shopDoorPivot.add(doorBarL);
+        const doorBarR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.42, 0.07), metalBlackMat);
+        doorBarR.position.set(-0.02, 1.21, 0); shopDoorPivot.add(doorBarR);
+        const doorBarT = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.07), metalBlackMat);
+        doorBarT.position.set(-0.53, 2.4, 0); shopDoorPivot.add(doorBarT);
+        const doorBarB = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.07), metalBlackMat);
+        doorBarB.position.set(-0.53, 0.04, 0); shopDoorPivot.add(doorBarB);
+        const doorHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.44, 12), chromeMat);
+        doorHandle.position.set(-0.94, 1.12, 0.08); shopDoorPivot.add(doorHandle);
+        hokkie.add(shopDoorPivot);
+
+        // Plafon & Dinding Interior Rapi (Tanpa menembus ruko sebelah!)
+        const shopCeiling = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.15, 7.6), whiteWallMat);
+        shopCeiling.position.set(0, 3.6, -3.7); hokkie.add(shopCeiling);
+
+        const shopRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 7.6), whiteWallMat);
+        shopRightWall.position.set(2.25, 1.8, -3.7); hokkie.add(shopRightWall);
+
+        const shopLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 4.75), whiteWallMat);
+        shopLeftWall.position.set(-2.22, 1.8, -2.35); hokkie.add(shopLeftWall);
+
+        // Furnitur Kanan Dalam FOTOHOKKIE (Meja Kabinet Putih, 3 Monitor, Poster Strip, APAR Merah)
+        const cabinet = new THREE.Mesh(makeBeveledSlab(0.65, 0.95, 2.45, 0.02, 0.01), whiteWallMat);
+        cabinet.position.set(1.82, 0.48, -2.55); cabinet.castShadow = true; hokkie.add(cabinet);
+        for (let i = 0; i < 3; i++) {
+            const mon = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.46), metalBlackMat);
+            mon.position.set(1.92, 1.24, -1.85 - i * 0.68); hokkie.add(mon);
+            const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.16, 8), metalBlackMat);
+            stand.position.set(1.92, 1.02, -1.85 - i * 0.68); hokkie.add(stand);
+        }
+        const stripWall = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.2), new THREE.MeshBasicMaterial({ map: createPhotoStripWallTexture() }));
+        stripWall.position.set(2.13, 2.25, -2.4); stripWall.rotation.y = -Math.PI / 2; hokkie.add(stripWall);
+
+        const apar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
+        apar.position.set(2.00, 0.24, -4.15); hokkie.add(apar);
+
+        // --- CERMIN BERDUA DI DINDING KIRI (Sleek Wall-Mounted LED Mirror, Zero Neighbor Overlap!) ---
+        const mirrorFrameMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.3, metalness: 0.5 });
+        const mFrameT = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 1.96), mirrorFrameMat);
+        mFrameT.position.set(-2.09, 2.46, -2.55); hokkie.add(mFrameT);
+        const mFrameB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 1.96), mirrorFrameMat);
+        mFrameB.position.set(-2.09, 0.14, -2.55); hokkie.add(mFrameB);
+        const mFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.38, 0.07), mirrorFrameMat);
+        mFrameL.position.set(-2.09, 1.30, -1.60); hokkie.add(mFrameL);
+        const mFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.38, 0.07), mirrorFrameMat);
+        mFrameR.position.set(-2.09, 1.30, -3.50); hokkie.add(mFrameR);
+
+        const ledMat = new THREE.MeshBasicMaterial({ color: 0xfff3d1 });
+        const ledL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.24, 0.03), ledMat);
+        ledL.position.set(-2.06, 1.30, -1.67); hokkie.add(ledL);
+        const ledR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.24, 0.03), ledMat);
+        ledR.position.set(-2.06, 1.30, -3.43); hokkie.add(ledR);
+
+        const mirrorGlassSurface = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.84, 2.28),
+            new THREE.MeshStandardMaterial({ color: 0xd8e8f8, metalness: 0.92, roughness: 0.08 })
+        );
+        mirrorGlassSurface.position.set(-2.09, 1.30, -2.55);
+        mirrorGlassSurface.rotation.y = Math.PI / 2;
+        hokkie.add(mirrorGlassSurface);
+
+        // --- RUANG PHOTOBOX DI BAGIAN BELAKANG (z = -4.65 s/d -7.45) ---
+        const boothDividerL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 0.2), whiteWallMat);
+        boothDividerL.position.set(-1.5, 1.8, -4.65); hokkie.add(boothDividerL);
+        const boothDividerR = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 0.2), whiteWallMat);
+        boothDividerR.position.set(1.5, 1.8, -4.65); hokkie.add(boothDividerR);
+        const boothHeader = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 0.2), whiteWallMat);
+        boothHeader.position.set(0, 3.0, -4.65); hokkie.add(boothHeader);
+
+        // Tirai gelap + batang kuningan di pintu masuk booth
+        const curtainRod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.65, 10), brassMat);
+        curtainRod.rotation.z = Math.PI / 2; curtainRod.position.set(0, 2.38, -4.72); hokkie.add(curtainRod);
+        const curtainMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.92 });
+        const curtainL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.38, 0.08), curtainMat);
+        curtainL.position.set(-0.68, 1.19, -4.72); hokkie.add(curtainL);
+
+        // Lantai Kayu Hangat Photobox
+        const boothFloor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 2.9), boothFloorMat);
+        boothFloor.position.set(0, -0.03, -6.1); boothFloor.receiveShadow = true; hokkie.add(boothFloor);
+
+        // Dinding Sudut Abu-abu Zaitun (2 nada halus agar sudut ruangan tegas seperti foto referensi!)
+        const boothBackWall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.6, 0.2), boothLeftWallMat);
+        boothBackWall.position.set(0, 1.8, -7.45); boothBackWall.receiveShadow = true; hokkie.add(boothBackWall);
+        const boothLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 2.9), boothLeftWallMat);
+        boothLeftWall.position.set(-2.15, 1.8, -6.05); boothLeftWall.receiveShadow = true; hokkie.add(boothLeftWall);
+        const boothRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.6, 2.9), boothWallMat);
+        boothRightWall.position.set(2.15, 1.8, -6.05); boothRightWall.receiveShadow = true; hokkie.add(boothRightWall);
+
+        // Mesin Kios Photobox (Layar Countdown + Lensa Kamera + Ring Light)
+        const kiosk = new THREE.Group();
+        kiosk.position.set(-0.35, 0.0, -4.88);
+        const kioskBody = new THREE.Mesh(makeBeveledSlab(0.85, 2.15, 0.22, 0.03, 0.015), metalBlackMat);
+        kioskBody.position.y = 1.08; kiosk.add(kioskBody);
+        const kioskScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.52), new THREE.MeshBasicMaterial({ map: boothScreenTex }));
+        kioskScreen.position.set(0, 1.38, -0.12); kioskScreen.rotation.y = Math.PI; kiosk.add(kioskScreen);
+        const ringLight = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 12, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        ringLight.position.set(0, 1.86, -0.12); kiosk.add(ringLight);
+        const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.9, roughness: 0.1 }));
+        camLens.rotation.x = Math.PI / 2; camLens.position.set(0, 1.86, -0.14); kiosk.add(camLens);
+        hokkie.add(kiosk);
+
+        // ============================================================
+        // 5. MOTOR / SKUTIK MASING-MASING (2 DETAILED SCOOTERS)
+        // ============================================================
+        function buildScooter(bodyColor) {
+            const g = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.30, metalness: 0.42 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.78 });
+
+            const wheelF = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.08, 12, 22), tireMat);
+            wheelF.rotation.y = Math.PI / 2; wheelF.position.set(0, 0.32, 0.66); wheelF.castShadow = true; g.add(wheelF);
+            const rimF = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.10, 14), chromeMat);
+            rimF.rotation.z = Math.PI / 2; rimF.position.set(0, 0.32, 0.66); g.add(rimF);
+
+            const wheelB = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.08, 12, 22), tireMat);
+            wheelB.rotation.y = Math.PI / 2; wheelB.position.set(0, 0.32, -0.56); wheelB.castShadow = true; g.add(wheelB);
+            const rimB = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.10, 14), chromeMat);
+            rimB.rotation.z = Math.PI / 2; rimB.position.set(0, 0.32, -0.56); g.add(rimB);
+
+            const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.56, 10), chromeMat);
+            fork.position.set(0, 0.62, 0.58); fork.rotation.x = -0.22; g.add(fork);
+
+            const deck = new THREE.Mesh(makeBeveledSlab(0.42, 0.14, 0.85, 0.04, 0.015), metalBlackMat);
+            deck.position.set(0, 0.34, 0.05); g.add(deck);
+
+            const rearBody = new THREE.Mesh(makeBeveledSlab(0.48, 0.44, 0.84, 0.12, 0.04), bodyMat);
+            rearBody.position.set(0, 0.58, -0.42); rearBody.castShadow = true; g.add(rearBody);
+
+            const seat = new THREE.Mesh(makeBeveledSlab(0.42, 0.14, 0.78, 0.08, 0.025), seatMat);
+            seat.position.set(0, 0.84, -0.34); seat.castShadow = true; g.add(seat);
+
+            const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.45, 12), metalBlackMat);
+            muffler.rotation.x = Math.PI / 2; muffler.position.set(0.25, 0.32, -0.46); g.add(muffler);
+
+            const frontShield = new THREE.Mesh(makeBeveledSlab(0.44, 0.78, 0.24, 0.08, 0.02), bodyMat);
+            frontShield.position.set(0, 0.74, 0.54); frontShield.rotation.x = -0.22; frontShield.castShadow = true; g.add(frontShield);
+
+            const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.68, 12), metalBlackMat);
+            handlebar.rotation.z = Math.PI / 2; handlebar.position.set(0, 1.12, 0.44); g.add(handlebar);
+            // Spion kanan-kiri
+            for (const mx of [-0.30, 0.30]) {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6), metalBlackMat);
+                stem.position.set(mx, 1.21, 0.44); stem.rotation.z = mx < 0 ? 0.25 : -0.25; g.add(stem);
+                const mHead = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), metalBlackMat);
+                mHead.scale.set(1.2, 0.8, 0.4); mHead.position.set(mx * 1.12, 1.30, 0.44); g.add(mHead);
+            }
+
+            const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 1.6 }));
+            headlight.scale.set(1.2, 0.8, 0.5); headlight.position.set(0, 0.92, 0.64); g.add(headlight);
+
+            const taillight = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.05), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.2 }));
+            taillight.position.set(0, 0.72, -0.84); g.add(taillight);
+
+            return { root: g, wheelF, wheelB };
+        }
+
+        const boyScooter = buildScooter(0x1f2937); // Matte dark gray/black
+        const girlScooter = buildScooter(0xf5efe6); // Cream / white retro scooter
+        scene.add(boyScooter.root);
+        scene.add(girlScooter.root);
+
+        // ============================================================
+        // 6. 3D ARTICULATED CHARACTERS (174cm & 154cm) — SAME CRAFT AS KOPI KABI + SILVER SUNGLASSES
+        // ============================================================
+        const plaidTex = createPlaidTexture();
+
+        function createRibbedKnitTexture() {
+            const c = document.createElement('canvas');
+            const b = document.createElement('canvas');
+            c.width = c.height = b.width = b.height = 128;
+            const ctx = c.getContext('2d');
+            const btx = b.getContext('2d');
+            for (let x = 0; x < 128; x += 6) {
+                const grad = ctx.createLinearGradient(x, 0, x + 6, 0);
+                grad.addColorStop(0, '#14161b');
+                grad.addColorStop(0.5, '#262932');
+                grad.addColorStop(1, '#14161b');
+                ctx.fillStyle = grad; ctx.fillRect(x, 0, 6, 128);
+                const bg = btx.createLinearGradient(x, 0, x + 6, 0);
+                bg.addColorStop(0, '#303030');
+                bg.addColorStop(0.5, '#e8e8e8');
+                bg.addColorStop(1, '#303030');
+                btx.fillStyle = bg; btx.fillRect(x, 0, 6, 128);
+            }
+            const map = new THREE.CanvasTexture(c);
+            const bumpMap = new THREE.CanvasTexture(b);
+            map.wrapS = map.wrapT = bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+            map.repeat.set(3, 2); bumpMap.repeat.set(3, 2);
+            map.colorSpace = THREE.SRGBColorSpace;
+            return { map, bumpMap };
+        }
+
+        function createWatchDialTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#faf7f0';
+            ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#1f2937';
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2;
+                ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+                ctx.beginPath();
+                ctx.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44);
+                ctx.lineTo(64 + Math.cos(a) * 54, 64 + Math.sin(a) * 54);
+                ctx.stroke();
+            }
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 30); ctx.stroke();
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(90, 64); ctx.stroke();
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createSoftBlushTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 128;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+            g.addColorStop(0, 'rgba(244, 114, 145, 0.55)');
+            g.addColorStop(0.55, 'rgba(244, 114, 145, 0.22)');
+            g.addColorStop(1, 'rgba(244, 114, 145, 0.0)');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function enhanceSkinMaterial(mat) {
+            mat.onBeforeCompile = (shader) => {
+                shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vSkinN;\nvarying vec3 vSkinV;`)
+                    .replace('#include <project_vertex>', `#include <project_vertex>\nvSkinN = normalize(normalMatrix * objectNormal);\nvSkinV = normalize(-mvPosition.xyz);`);
+                shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vSkinN;\nvarying vec3 vSkinV;`)
+                    .replace('#include <opaque_fragment>', `
+                        vec3 sn = normalize(vSkinN);
+                        vec3 sv = normalize(vSkinV);
+                        float fres = pow(1.0 - max(dot(sn, sv), 0.0), 2.6);
+                        float wrap = smoothstep(-0.35, 0.45, dot(sn, normalize(vec3(0.5, 0.7, 0.6))));
+                        outgoingLight += vec3(0.88, 0.42, 0.30) * (1.0 - wrap) * 0.055;
+                        outgoingLight += vec3(1.0, 0.90, 0.82) * fres * 0.09;
+                        #include <opaque_fragment>
+                    `);
+            };
+        }
+
+        function createSilkyHairMaterial(hexColor) {
+            const mat = new THREE.MeshStandardMaterial({
+                color: hexColor,
+                roughness: 0.44,
+                metalness: 0.08,
+                side: THREE.DoubleSide
+            });
+            mat.onBeforeCompile = (shader) => {
+                shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vHairN;\nvarying vec3 vHairV;\nvarying vec3 vHairLocal;`)
+                    .replace('#include <project_vertex>', `#include <project_vertex>\nvHairN = normalize(normalMatrix * objectNormal);\nvHairV = normalize(-mvPosition.xyz);\nvHairLocal = position;`);
+                shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vHairN;\nvarying vec3 vHairV;\nvarying vec3 vHairLocal;`)
+                    .replace('#include <opaque_fragment>', `
+                        vec3 hn = normalize(vHairN);
+                        vec3 hv = normalize(vHairV);
+                        vec3 hDir = normalize(vec3(0.35, 0.85, 0.45) + hv);
+                        float strand = sin(vHairLocal.x * 160.0 + vHairLocal.z * 90.0) * 0.5 + 0.5;
+                        float aniso = pow(max(0.0, 1.0 - abs(dot(hn, hDir) - 0.58) * 3.1), 4.0);
+                        float rim = pow(1.0 - max(dot(hn, hv), 0.0), 3.0);
+                        outgoingLight += vec3(0.45, 0.33, 0.25) * aniso * (0.14 + 0.12 * strand);
+                        outgoingLight += vec3(0.85, 0.72, 0.62) * rim * 0.11;
+                        #include <opaque_fragment>
+                    `);
+            };
+            return mat;
+        }
+
+        const ribbedKnitTex = createRibbedKnitTexture();
+        const watchDialTex = createWatchDialTexture();
+        const softBlushTex = createSoftBlushTexture();
+
+        function buildCharacter(role) {
+            const root = new THREE.Group();
+            const isBoy = role === 'boy';
+            const scaleFactor = isBoy ? 1.0 : (1.54 / 1.74);
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: isBoy ? 0xe7bc98 : 0xf4cfb5, roughness: 0.54 });
+            enhanceSkinMaterial(skinMat);
+            const hairMat = createSilkyHairMaterial(isBoy ? 0x1a1c20 : 0x221714);
+            const pantsMat = new THREE.MeshStandardMaterial({ color: isBoy ? 0x1b1d22 : 0x23262e, roughness: 0.74 });
+            const sockMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.75 });
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf6f5f0, roughness: 0.38 });
+            const shoeTrimMat = new THREE.MeshStandardMaterial({ color: isBoy ? 0x1f2937 : 0xd6cfc2, roughness: 0.55 });
+            const soleMat = new THREE.MeshStandardMaterial({ color: 0xe5e0d5, roughness: 0.6 });
+            const scleraMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22 });
+            const irisMat = new THREE.MeshStandardMaterial({ color: isBoy ? 0x2b211a : 0x3b2418, roughness: 0.2 });
+            const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: 0.12 });
+            const blushMat = new THREE.MeshBasicMaterial({ map: softBlushTex, transparent: true, opacity: 0.7, depthWrite: false });
+            const goldAccMat = new THREE.MeshStandardMaterial({ color: 0xe2bc5c, metalness: 0.88, roughness: 0.2 });
+
+            const bodyPivot = new THREE.Group();
+            bodyPivot.position.y = 0.86;
+            root.add(bodyPivot);
+
+            // --- TORSO & TAILORED OUTFIT ---
+            const torsoMat = isBoy
+                ? new THREE.MeshStandardMaterial({ map: plaidTex, roughness: 0.7 })
+                : new THREE.MeshStandardMaterial({ map: ribbedKnitTex.map, bumpMap: ribbedKnitTex.bumpMap, bumpScale: 0.008, roughness: 0.68 });
+
+            const torso = new THREE.Mesh(
+                new THREE.CylinderGeometry(isBoy ? 0.165 : 0.132, isBoy ? 0.14 : 0.108, 0.43, 24),
+                torsoMat
+            );
+            torso.scale.set(1.06, 1.0, 0.72);
+            torso.position.y = 0.245; torso.castShadow = true; bodyPivot.add(torso);
+
+            const pelvis = new THREE.Mesh(
+                new THREE.CylinderGeometry(isBoy ? 0.142 : 0.114, isBoy ? 0.148 : 0.128, 0.11, 24),
+                pantsMat
+            );
+            pelvis.scale.set(1.06, 1.0, 0.74);
+            pelvis.position.y = 0.02; pelvis.castShadow = true; bodyPivot.add(pelvis);
+
+            const belt = new THREE.Mesh(
+                new THREE.CylinderGeometry(isBoy ? 0.147 : 0.117, isBoy ? 0.147 : 0.117, 0.032, 24),
+                new THREE.MeshStandardMaterial({ color: isBoy ? 0x111111 : 0x3b2618, roughness: 0.45 })
+            );
+            belt.scale.set(1.07, 1.0, 0.75);
+            belt.position.y = 0.048; bodyPivot.add(belt);
+            const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.036, 0.015), goldAccMat);
+            buckle.position.set(0, 0.048, isBoy ? 0.108 : 0.088); bodyPivot.add(buckle);
+
+            const shoulderBar = new THREE.Mesh(
+                new THREE.CapsuleGeometry(isBoy ? 0.066 : 0.052, isBoy ? 0.28 : 0.22, 10, 18),
+                isBoy ? torsoMat : new THREE.MeshStandardMaterial({ color: 0xf0e6d5, roughness: 0.68 })
+            );
+            shoulderBar.rotation.z = Math.PI / 2; shoulderBar.position.y = 0.425; shoulderBar.castShadow = true; bodyPivot.add(shoulderBar);
+
+            if (isBoy) {
+                const collarL = new THREE.Mesh(makeBeveledSlab(0.075, 0.02, 0.07, 0.008, 0.004), torsoMat);
+                collarL.position.set(-0.055, 0.48, 0.052); collarL.rotation.set(0.35, 0, 0.38); bodyPivot.add(collarL);
+                const collarR = new THREE.Mesh(makeBeveledSlab(0.075, 0.02, 0.07, 0.008, 0.004), torsoMat);
+                collarR.position.set(0.055, 0.48, 0.052); collarR.rotation.set(0.35, 0, -0.38); bodyPivot.add(collarR);
+                const placket = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.36, 0.012), torsoMat);
+                placket.position.set(0, 0.25, 0.106); bodyPivot.add(placket);
+                for (let b = 0; b < 4; b++) {
+                    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.008, 8), whiteWallMat);
+                    btn.rotation.x = Math.PI / 2; btn.position.set(0, 0.12 + b * 0.088, 0.114); bodyPivot.add(btn);
+                }
+                const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.075, 0.012), torsoMat);
+                pocket.position.set(-0.072, 0.31, 0.104); bodyPivot.add(pocket);
+            } else {
+                const mockNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.062, 0.055, 18), torsoMat);
+                mockNeck.position.y = 0.475; bodyPivot.add(mockNeck);
+
+                const overshirtMat = new THREE.MeshStandardMaterial({ color: 0xf1e7d6, roughness: 0.68 });
+                const trimShirtMat = new THREE.MeshStandardMaterial({ color: 0xe3d6c0, roughness: 0.72 });
+
+                const backPanel = new THREE.Mesh(makeBeveledSlab(0.285, 0.44, 0.055, 0.02, 0.01), overshirtMat);
+                backPanel.position.set(0, 0.24, -0.076); backPanel.castShadow = true; bodyPivot.add(backPanel);
+
+                for (const side of [-1, 1]) {
+                    const sidePanel = new THREE.Mesh(makeBeveledSlab(0.095, 0.44, 0.15, 0.02, 0.01), overshirtMat);
+                    sidePanel.position.set(side * 0.108, 0.24, 0.008); sidePanel.castShadow = true; bodyPivot.add(sidePanel);
+
+                    const lapel = new THREE.Mesh(makeBeveledSlab(0.036, 0.22, 0.022, 0.008, 0.005), trimShirtMat);
+                    lapel.rotation.set(0, 0, side * -0.22); lapel.position.set(side * 0.058, 0.34, 0.088); bodyPivot.add(lapel);
+
+                    const pocket = new THREE.Mesh(makeBeveledSlab(0.068, 0.072, 0.016, 0.01, 0.004), overshirtMat);
+                    pocket.position.set(side * 0.096, 0.145, 0.088); bodyPivot.add(pocket);
+                }
+
+                for (let b = 0; b < 3; b++) {
+                    const pBtn = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfff8eb, roughness: 0.22, metalness: 0.15 }));
+                    pBtn.scale.set(1, 1, 0.65); pBtn.position.set(0.078, 0.11 + b * 0.072, 0.085); bodyPivot.add(pBtn);
+                }
+
+                const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.0045, 10, 24), goldAccMat);
+                necklace.position.set(0, 0.455, 0.038); necklace.rotation.x = Math.PI / 2.25; bodyPivot.add(necklace);
+                const pendant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.005, 14), goldAccMat);
+                pendant.rotation.x = Math.PI / 2; pendant.position.set(0, 0.405, 0.096); bodyPivot.add(pendant);
+            }
+
+            // --- NECK & HEAD ---
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(isBoy ? 0.052 : 0.044, isBoy ? 0.058 : 0.050, 0.11, 18), skinMat);
+            neck.position.y = 0.525; neck.castShadow = true; bodyPivot.add(neck);
+
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 0.715;
+            bodyPivot.add(headGroup);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 32, 28), skinMat);
+            head.scale.set(isBoy ? 0.95 : 0.93, 1.05, 0.95); head.castShadow = true; headGroup.add(head);
+
+            const earL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), skinMat);
+            earL.scale.set(0.7, 1.15, 0.8); earL.position.set(-0.142, -0.012, -0.005); headGroup.add(earL);
+            const earR = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), skinMat);
+            earR.scale.set(0.7, 1.15, 0.8); earR.position.set(0.142, -0.012, -0.005); headGroup.add(earR);
+            if (!isBoy) {
+                for (const ex of [-0.148, 0.148]) {
+                    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0025, 8, 16), goldAccMat);
+                    hoop.rotation.y = Math.PI / 2; hoop.position.set(ex, -0.036, -0.004); headGroup.add(hoop);
+                }
+            }
+
+            // Alis & Mata Ekspresif + Blink
+            const browL = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.034, 4, 8), hairMat);
+            browL.rotation.z = Math.PI / 2 + 0.1; browL.position.set(-0.051, 0.055, 0.137); headGroup.add(browL);
+            const browR = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.034, 4, 8), hairMat);
+            browR.rotation.z = Math.PI / 2 - 0.1; browR.position.set(0.051, 0.055, 0.137); headGroup.add(browR);
+
+            const eyelids = [];
+            function createEye(ex) {
+                const eg = new THREE.Group();
+                eg.position.set(ex, 0.018, 0.133);
+                const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.021, 16, 14), scleraMat);
+                sclera.scale.set(1.12, 0.92, 0.52); eg.add(sclera);
+                const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 14, 12), irisMat);
+                iris.scale.set(1.0, 1.0, 0.5); iris.position.z = 0.007; eg.add(iris);
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 10), pupilMat);
+                pupil.scale.set(1.0, 1.0, 0.5); pupil.position.z = 0.010; eg.add(pupil);
+                const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 8), scleraMat);
+                catchlight.position.set(0.005, 0.005, 0.013); eg.add(catchlight);
+                if (!isBoy) {
+                    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0032, 6, 14, Math.PI * 0.78), pupilMat);
+                    lash.rotation.z = Math.PI * 0.11; lash.position.set(0, 0.002, 0.006); eg.add(lash);
+                }
+                const lid = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), skinMat);
+                lid.scale.set(1.14, 0.96, 0.62); lid.rotation.x = -0.95; eg.add(lid);
+                eyelids.push(lid);
+                headGroup.add(eg);
+            }
+            createEye(-0.050);
+            createEye(0.050);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 12, 12), skinMat);
+            nose.scale.set(0.85, 1.15, 1.1); nose.position.set(0, -0.009, 0.148); headGroup.add(nose);
+
+            const blushL = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.044), blushMat);
+            blushL.position.set(-0.078, -0.018, 0.125); blushL.rotation.y = -0.45; headGroup.add(blushL);
+            const blushR = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.044), blushMat);
+            blushR.position.set(0.078, -0.018, 0.125); blushR.rotation.y = 0.45; headGroup.add(blushR);
+
+            if (isBoy) {
+                const smile = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0045, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: 0x6d3b2b }));
+                smile.position.set(0, -0.042, 0.136); smile.rotation.z = Math.PI; headGroup.add(smile);
+            } else {
+                const lipMat = new THREE.MeshStandardMaterial({ color: 0xd06e68, roughness: 0.42 });
+                const upperLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.024, 6, 10), lipMat);
+                upperLip.rotation.z = Math.PI / 2; upperLip.position.set(0, -0.042, 0.138); headGroup.add(upperLip);
+                const lowerLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0052, 0.018, 6, 10), lipMat);
+                lowerLip.rotation.z = Math.PI / 2; lowerLip.position.set(0, -0.049, 0.136); headGroup.add(lowerLip);
+            }
+
+            // Kacamata Hitam Frame Silver Futuristik (ramping & melengkung mengikuti kontur wajah)
+            const sunglasses = new THREE.Group();
+            const sgFrameMat = new THREE.MeshStandardMaterial({ color: 0xdde1e7, metalness: 0.85, roughness: 0.18 });
+            const sgLensMat = new THREE.MeshStandardMaterial({ color: 0x090a0e, metalness: 0.92, roughness: 0.08 });
+            const sgBridge = new THREE.Mesh(makeBeveledSlab(0.228, 0.011, 0.022, 0.006, 0.003), sgFrameMat);
+            sgBridge.position.set(0, 0.032, 0.146); sunglasses.add(sgBridge);
+            for (const sx of [-1, 1]) {
+                const rim = new THREE.Mesh(makeBeveledSlab(0.094, 0.036, 0.020, 0.014, 0.004), sgFrameMat);
+                rim.position.set(sx * 0.055, 0.019, 0.146);
+                rim.rotation.z = sx * 0.11;
+                rim.rotation.y = sx * -0.18;
+                sunglasses.add(rim);
+
+                const lens = new THREE.Mesh(makeBeveledSlab(0.080, 0.025, 0.023, 0.010, 0.003), sgLensMat);
+                lens.position.set(sx * 0.055, 0.019, 0.149);
+                lens.rotation.z = sx * 0.11;
+                lens.rotation.y = sx * -0.18;
+                sunglasses.add(lens);
+
+                const temple = new THREE.Mesh(makeBeveledSlab(0.012, 0.014, 0.14, 0.004, 0.002), sgFrameMat);
+                temple.position.set(sx * 0.118, 0.023, 0.072);
+                sunglasses.add(temple);
+            }
+            sunglasses.visible = false;
+            headGroup.add(sunglasses);
+
+            // --- RAMBUT (Cowok + Cewek Sleek Back Hair Tanpa Poni Depan) ---
+            let backHairPivot = null;
+            if (isBoy) {
+                const hairCrown = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.162, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.48),
+                    hairMat
+                );
+                hairCrown.rotation.x = -0.52;
+                hairCrown.position.set(0, 0.032, -0.024);
+                hairCrown.castShadow = true;
+                headGroup.add(hairCrown);
+                for (let i = -2; i <= 2; i++) {
+                    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.075, 7), hairMat);
+                    tuft.position.set(i * 0.038, 0.118, 0.098);
+                    tuft.rotation.x = 2.05; tuft.rotation.z = i * -0.18;
+                    headGroup.add(tuft);
+                }
+                const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 14), hairMat);
+                backHair.scale.set(0.95, 0.85, 0.55); backHair.position.set(0, 0.0, -0.088);
+                headGroup.add(backHair);
+            } else {
+                const girlHairGroup = new THREE.Group();
+                headGroup.add(girlHairGroup);
+
+                const scalpMesh = new THREE.Mesh(new THREE.SphereGeometry(0.160, 32, 24), hairMat);
+                scalpMesh.scale.set(0.965, 1.025, 1.005);
+                scalpMesh.position.set(0, 0.032, -0.022);
+                scalpMesh.castShadow = true;
+                girlHairGroup.add(scalpMesh);
+
+                const partLine = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.004, 0.003, 0.09),
+                    new THREE.MeshStandardMaterial({ color: 0xcfa487, roughness: 0.75 })
+                );
+                partLine.position.set(0, 0.189, 0.014); partLine.rotation.x = 0.24;
+                girlHairGroup.add(partLine);
+
+                for (const side of [-1, 1]) {
+                    const tuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.09, 6, 12), hairMat);
+                    tuck.position.set(side * 0.125, -0.035, -0.038);
+                    tuck.rotation.set(0.18, 0, side * -0.14);
+                    girlHairGroup.add(tuck);
+                }
+
+                for (let hp = 0; hp < 2; hp++) {
+                    const pin = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.005, 0.006), goldAccMat);
+                    pin.position.set(0.124, 0.068 - hp * 0.014, 0.056);
+                    pin.rotation.set(0.14, -0.68, -0.22);
+                    girlHairGroup.add(pin);
+                }
+
+                backHairPivot = new THREE.Group();
+                backHairPivot.position.set(0, 0.05, -0.06);
+                girlHairGroup.add(backHairPivot);
+
+                const backSheetShape = new THREE.Shape();
+                backSheetShape.moveTo(-0.140, 0.04);
+                backSheetShape.quadraticCurveTo(0.0, 0.11, 0.140, 0.04);
+                backSheetShape.bezierCurveTo(0.162, -0.10, 0.168, -0.27, 0.132, -0.41);
+                backSheetShape.bezierCurveTo(0.065, -0.455, -0.065, -0.455, -0.132, -0.41);
+                backSheetShape.bezierCurveTo(-0.168, -0.27, -0.162, -0.10, -0.140, 0.04);
+
+                const backSheetGeo = new THREE.ExtrudeGeometry(backSheetShape, {
+                    depth: 0.022, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 4, curveSegments: 24
+                });
+                const posAttr = backSheetGeo.attributes.position;
+                for (let i = 0; i < posAttr.count; i++) {
+                    const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+                    const wrapForward = (1.0 - Math.cos(Math.min(1.15, Math.abs(vx) * 6.2))) * 0.068;
+                    const shoulderFlow = vy < -0.18 ? -Math.sin(Math.min(1, (-vy - 0.18) * 2.8) * Math.PI * 0.5) * 0.022 : 0;
+                    posAttr.setZ(i, vz - 0.011 + wrapForward + shoulderFlow);
+                }
+                backSheetGeo.computeVertexNormals();
+                const backHairSheet = new THREE.Mesh(backSheetGeo, hairMat);
+                backHairSheet.position.set(0, -0.03, -0.095);
+                backHairSheet.castShadow = true; backHairSheet.receiveShadow = true;
+                backHairPivot.add(backHairSheet);
+            }
+
+            // --- ARTICULATED ARMS (Shoulder -> Elbow ForearmPivot -> Watch/Bangle -> Sculpted Hand) ---
+            function createArm(isLeft) {
+                const armPivot = new THREE.Group();
+                armPivot.position.set(isLeft ? -(isBoy ? 0.195 : 0.168) : (isBoy ? 0.195 : 0.168), 0.425, 0);
+                const sleeveMat = isBoy
+                    ? new THREE.MeshStandardMaterial({ map: plaidTex, roughness: 0.7 })
+                    : new THREE.MeshStandardMaterial({ color: 0xf1e7d6, roughness: 0.68 });
+
+                const upperLen = isBoy ? 0.15 : 0.19;
+                const upper = new THREE.Mesh(new THREE.CapsuleGeometry(isBoy ? 0.044 : 0.036, upperLen, 8, 14), sleeveMat);
+                upper.position.y = -0.105; upper.castShadow = true; armPivot.add(upper);
+
+                const cuff = new THREE.Mesh(new THREE.TorusGeometry(isBoy ? 0.043 : 0.036, 0.008, 8, 16), sleeveMat);
+                cuff.rotation.x = Math.PI / 2; cuff.position.y = isBoy ? -0.18 : -0.205; armPivot.add(cuff);
+
+                const forearmPivot = new THREE.Group();
+                forearmPivot.position.y = -0.22;
+                armPivot.add(forearmPivot);
+
+                const elbow = new THREE.Mesh(new THREE.SphereGeometry(isBoy ? 0.035 : 0.030, 10, 10), skinMat);
+                forearmPivot.add(elbow);
+
+                const lower = new THREE.Mesh(new THREE.CapsuleGeometry(isBoy ? 0.033 : 0.028, 0.16, 8, 14), skinMat);
+                lower.position.y = -0.10; lower.castShadow = true; forearmPivot.add(lower);
+
+                if (isLeft) {
+                    const strap = new THREE.Mesh(new THREE.CylinderGeometry(isBoy ? 0.035 : 0.030, isBoy ? 0.035 : 0.030, 0.022, 14),
+                        new THREE.MeshStandardMaterial({ color: isBoy ? 0x1f2937 : 0x7c4a2d, roughness: 0.5 }));
+                    strap.position.y = -0.18; forearmPivot.add(strap);
+                    const wBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 14), isBoy ? chromeMat : goldAccMat);
+                    wBezel.rotation.z = Math.PI / 2; wBezel.position.set(-0.031, -0.18, 0.006); forearmPivot.add(wBezel);
+                    const wDial = new THREE.Mesh(new THREE.CircleGeometry(0.014, 14), new THREE.MeshBasicMaterial({ map: watchDialTex }));
+                    wDial.rotation.y = -Math.PI / 2; wDial.position.set(-0.036, -0.18, 0.006); forearmPivot.add(wDial);
+                } else if (!isBoy) {
+                    const bracelet = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0045, 8, 16), goldAccMat);
+                    bracelet.position.y = -0.18; bracelet.rotation.x = Math.PI / 2; forearmPivot.add(bracelet);
+                }
+
+                const hand = new THREE.Group();
+                hand.position.y = -0.225;
+                const palm = new THREE.Mesh(makeBeveledSlab(0.044, 0.056, 0.024, 0.01, 0.006), skinMat);
+                palm.castShadow = true; hand.add(palm);
+                const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.026, 6, 10), skinMat);
+                fingers.rotation.z = Math.PI / 2; fingers.position.set(0, -0.036, 0.005); hand.add(fingers);
+                const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.022, 6, 8), skinMat);
+                thumb.position.set(isLeft ? 0.023 : -0.023, -0.01, 0.016);
+                thumb.rotation.set(0.4, 0, isLeft ? -0.35 : 0.35); hand.add(thumb);
+                forearmPivot.add(hand);
+
+                let phone = null;
+                if (isBoy && !isLeft) {
+                    // Smartphone 3D hitam di tangan kanan layar (anatomical left hand, seperti foto mirror.jpeg!)
+                    const phoneGroup = new THREE.Group();
+                    const phoneBody = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.076, 0.148, 0.014),
+                        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.25, metalness: 0.72 })
+                    );
+                    phoneGroup.add(phoneBody);
+                    const camBump = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.034, 0.036, 0.018),
+                        new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.2, metalness: 0.85 })
+                    );
+                    camBump.position.set(-0.016, 0.048, 0.004); phoneGroup.add(camBump);
+                    phoneGroup.position.set(0.0, -0.02, 0.025);
+                    phoneGroup.rotation.x = 0.25;
+                    phoneGroup.visible = false;
+                    hand.add(phoneGroup);
+                    phone = phoneGroup;
+                }
+
+                bodyPivot.add(armPivot);
+                return { armPivot, forearmPivot, hand, phone };
+            }
+            const armLData = createArm(true);
+            const armRData = createArm(false);
+            const phone = armRData.phone || null;
+
+            // --- LEGS (Tapered + Knee Joint + Trouser Cuff + Ankle Sock + Multi-Part Sneakers) ---
+            function createLeg(isLeft) {
+                const legPivot = new THREE.Group();
+                legPivot.position.set(isLeft ? -(isBoy ? 0.084 : 0.070) : (isBoy ? 0.084 : 0.070), 0.0, 0);
+
+                const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(isBoy ? 0.064 : 0.054, 0.33, 8, 16), pantsMat);
+                thigh.position.y = -0.205; thigh.castShadow = true; legPivot.add(thigh);
+
+                const calfPivot = new THREE.Group();
+                calfPivot.position.y = -0.41;
+                legPivot.add(calfPivot);
+
+                const knee = new THREE.Mesh(new THREE.SphereGeometry(isBoy ? 0.054 : 0.046, 12, 12), pantsMat);
+                calfPivot.add(knee);
+
+                const calf = new THREE.Mesh(new THREE.CapsuleGeometry(isBoy ? 0.052 : 0.043, 0.28, 8, 16), pantsMat);
+                calf.position.y = -0.165; calf.castShadow = true; calfPivot.add(calf);
+
+                const tCuff = new THREE.Mesh(new THREE.TorusGeometry(isBoy ? 0.051 : 0.042, 0.009, 8, 16), pantsMat);
+                tCuff.rotation.x = Math.PI / 2; tCuff.position.y = -0.325; calfPivot.add(tCuff);
+                const sock = new THREE.Mesh(new THREE.CylinderGeometry(isBoy ? 0.040 : 0.034, isBoy ? 0.040 : 0.034, 0.045, 14), sockMat);
+                sock.position.y = -0.355; calfPivot.add(sock);
+
+                const shoeG = new THREE.Group();
+                shoeG.position.set(0, -0.39, 0.042);
+                const shoeUpper = new THREE.Mesh(new THREE.CapsuleGeometry(isBoy ? 0.046 : 0.040, 0.125, 8, 14), shoeMat);
+                shoeUpper.rotation.x = Math.PI / 2; shoeUpper.castShadow = true; shoeG.add(shoeUpper);
+                const toeCap = new THREE.Mesh(new THREE.SphereGeometry(isBoy ? 0.0465 : 0.0405, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), shoeTrimMat);
+                toeCap.rotation.x = Math.PI / 2; toeCap.position.set(0, -0.004, 0.058); shoeG.add(toeCap);
+                const tongue = new THREE.Mesh(makeBeveledSlab(0.046, 0.016, 0.055, 0.01, 0.004), shoeMat);
+                tongue.rotation.x = -0.55; tongue.position.set(0, 0.036, 0.012); shoeG.add(tongue);
+                for (let l = 0; l < 3; l++) {
+                    const lace = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.044, 6), whiteWallMat);
+                    lace.rotation.z = Math.PI / 2; lace.position.set(0, 0.039 - l * 0.006, 0.015 + l * 0.02); shoeG.add(lace);
+                }
+                const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.036, 0.014), shoeTrimMat);
+                heelTab.position.set(0, 0.025, -0.095); shoeG.add(heelTab);
+                const sole = new THREE.Mesh(makeBeveledSlab(isBoy ? 0.098 : 0.086, 0.026, 0.215, 0.03, 0.006), soleMat);
+                sole.position.set(0, -0.032, 0.002); shoeG.add(sole);
+
+                calfPivot.add(shoeG);
+                bodyPivot.add(legPivot);
+                return { legPivot, calfPivot };
+            }
+            const legL = createLeg(true);
+            const legR = createLeg(false);
+
+            root.scale.setScalar(scaleFactor);
+            return {
+                root,
+                bodyPivot,
+                headGroup,
+                eyelids,
+                backHairPivot,
+                sunglasses,
+                phone,
+                armL: armLData.armPivot,
+                armR: armRData.armPivot,
+                forearmL: armLData.forearmPivot,
+                forearmR: armRData.forearmPivot,
+                legL,
+                legR
+            };
+        }
+
+        const boy = buildCharacter('boy');
+        const girl = buildCharacter('girl');
+        scene.add(boy.root);
+        scene.add(girl.root);
+
+        let walkCyclePhase = 0;
+
+        function poseCharacter(char, stridePhase, walkAmp, mode, isBoy, elapsed, mountBlend = 0) {
+            const walkSwing = Math.sin(stridePhase) * 0.48 * walkAmp;
+            const bounce = Math.abs(Math.cos(stridePhase)) * 0.025 * walkAmp;
+
+            char.bodyPivot.position.y = 0.86 + bounce;
+            char.legL.legPivot.rotation.set(walkSwing, 0, 0);
+            char.legR.legPivot.rotation.set(-walkSwing, 0, 0);
+            char.legL.calfPivot.rotation.x = 0;
+            char.legR.calfPivot.rotation.x = 0;
+            char.armL.rotation.set(-walkSwing * 0.65, 0, 0.05);
+            char.armR.rotation.set(walkSwing * 0.65, 0, -0.05);
+            char.forearmL.rotation.set(-0.18 - Math.max(0, walkSwing) * 0.2, 0, 0);
+            char.forearmR.rotation.set(-0.18 - Math.max(0, -walkSwing) * 0.2, 0, 0);
+            char.headGroup.rotation.set(0, 0, 0);
+
+            const blinkMod = (elapsed + (isBoy ? 0.0 : 1.9)) % 4.4;
+            const blinkAmt = blinkMod > 4.22 ? Math.sin(((blinkMod - 4.22) / 0.18) * Math.PI) : 0;
+            if (char.eyelids) {
+                char.eyelids.forEach(lid => { lid.rotation.x = THREE.MathUtils.lerp(-0.95, 0.55, blinkAmt); });
+            }
+
+            if (char.backHairPivot) {
+                char.backHairPivot.rotation.x = 0.04 + walkAmp * 0.08 + Math.abs(Math.sin(stridePhase)) * 0.05 * walkAmp;
+                char.backHairPivot.rotation.z = Math.sin(stridePhase) * 0.03 * walkAmp;
+            }
+
+            if (mode === 'ride' || mountBlend > 0) {
+                const m = mode === 'ride' ? 1 : mountBlend;
+                char.bodyPivot.position.y = THREE.MathUtils.lerp(0.86, 0.88, m);
+                char.legL.legPivot.rotation.set(THREE.MathUtils.lerp(0, -1.12, m), 0, THREE.MathUtils.lerp(0, 0.22, m));
+                char.legR.legPivot.rotation.set(THREE.MathUtils.lerp(0, -1.12, m), 0, THREE.MathUtils.lerp(0, -0.22, m));
+                char.legL.calfPivot.rotation.x = THREE.MathUtils.lerp(0, 1.12, m);
+                char.legR.calfPivot.rotation.x = THREE.MathUtils.lerp(0, 1.12, m);
+                char.armL.rotation.set(THREE.MathUtils.lerp(0, -0.82, m), 0, THREE.MathUtils.lerp(0.05, -0.14, m));
+                char.armR.rotation.set(THREE.MathUtils.lerp(0, -0.82, m), 0, THREE.MathUtils.lerp(-0.05, 0.14, m));
+                char.forearmL.rotation.set(THREE.MathUtils.lerp(-0.18, -0.28, m), 0, 0);
+                char.forearmR.rotation.set(THREE.MathUtils.lerp(-0.18, -0.28, m), 0, 0);
+            } else if (mode === 'mirrorSelfie') {
+                char.bodyPivot.position.y = 0.86;
+                if (isBoy) {
+                    char.armR.rotation.set(-0.72, 0, -0.14);
+                    char.forearmR.rotation.set(-1.25, 0, -0.22);
+                    char.armL.rotation.set(0.06, 0, 0.08);
+                    char.forearmL.rotation.set(-0.15, 0, 0);
+                    char.headGroup.rotation.set(0.04, 0.08, -0.04);
+                } else {
+                    char.armL.rotation.set(-0.32, 0, -0.18);
+                    char.forearmL.rotation.set(-0.55, 0, 0.35);
+                    char.armR.rotation.set(-0.32, 0, 0.18);
+                    char.forearmR.rotation.set(-0.55, 0, -0.35);
+                    char.headGroup.rotation.set(0.03, 0.05, 0.10);
+                }
+            } else if (mode === 'photo') {
+                // POSE SAMA PERSIS DENGAN FOTO "foto di photobox.jpeg"
+                char.bodyPivot.position.y = 0.86;
+                if (isBoy) {
+                    // Tangan kiri-layar (armL) diangkat menyentuh pinggir kacamata silver; tangan kanan-layar (armR) di belakang punggung
+                    char.armL.rotation.set(-1.72, 0, -0.26);
+                    char.forearmL.rotation.set(-1.18, 0, 0.45);
+                    char.armR.rotation.set(0.45, 0, -0.16);
+                    char.forearmR.rotation.set(-0.32, 0, -0.58);
+                    char.headGroup.rotation.set(-0.08, -0.24, 0.03);
+                    char.legL.legPivot.rotation.set(-0.08, 0, 0.06);
+                    char.legR.legPivot.rotation.set(0.06, 0, -0.06);
+                } else {
+                    // Cewek persis di sebelahnya, kepala mendongak melihat ke atas arah kamera (bukan menunduk), kedua tangan santai di depan pinggul
+                    char.armL.rotation.set(-0.18, 0, 0.10);
+                    char.forearmL.rotation.set(-0.36, 0, 0.18);
+                    char.armR.rotation.set(-0.18, 0, -0.10);
+                    char.forearmR.rotation.set(-0.36, 0, -0.18);
+                    char.headGroup.rotation.set(-0.26, -0.04, -0.04);
+                }
+            }
+        }
+
+        // ============================================================
+        // 7. WEB AUDIO (DOOR CHIME + SHUTTER) & COLLISION-FREE JOURNEY
+        // ============================================================
+        let audioCtx = null;
+        let lastShutterAt = -10;
+        let lastDoorAt = -10;
+        let mirrorSnapTriggered = false;
+        let boothSnapTriggered = false;
+        let doorWasOpen = false;
+
+        function unlockAudio() {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!audioCtx) audioCtx = new Ctx();
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        }
+        window.addEventListener('wheel', unlockAudio, { passive: true, once: true });
+        window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true });
+        window.addEventListener('touchstart', unlockAudio, { passive: true, once: true });
+        window.addEventListener('keydown', unlockAudio, { passive: true, once: true });
+
+        function playShutterSound() {
+            if (!audioCtx || audioCtx.state !== 'running') return;
+            const now = audioCtx.currentTime;
+            if (now - lastShutterAt < 0.8) return;
+            lastShutterAt = now;
+            const bufLen = Math.floor(audioCtx.sampleRate * 0.09);
+            const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) {
+                const env = i < bufLen * 0.25 ? 1 : (i > bufLen * 0.5 && i < bufLen * 0.8 ? 0.6 : 0.12);
+                ch[i] = (Math.random() * 2 - 1) * env * Math.exp(-i / (bufLen * 0.45));
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 1400;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.22, now);
+            src.connect(hp).connect(g).connect(audioCtx.destination);
+            src.start(now);
+        }
+
+        function playDoorOpenSound() {
+            if (!audioCtx || audioCtx.state !== 'running') return;
+            const now = audioCtx.currentTime;
+            if (now - lastDoorAt < 1.2) return;
+            lastDoorAt = now;
+            [659.25, 830.61].forEach((freq, idx) => {
+                const start = now + idx * 0.13;
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(freq, start);
+                g.gain.setValueAtTime(0.0001, start);
+                g.gain.linearRampToValueAtTime(0.08, start + 0.015);
+                g.gain.exponentialRampToValueAtTime(0.0008, start + 0.65);
+                osc.connect(g).connect(audioCtx.destination);
+                osc.start(start); osc.stop(start + 0.68);
+            });
+        }
+
+        let targetProgress = 0;
+        let currentProgress = 0;
+        let prevProgress = 0;
+        let smoothWalkAmp = 0;
+
+        function updateScrollTarget() {
+            const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            targetProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        }
+        window.addEventListener('scroll', updateScrollTarget, { passive: true });
+
+        function lerpV3(a, b, t) {
+            return new THREE.Vector3().lerpVectors(a, b, t);
+        }
+
+        function lerpAngle(a, b, t) {
+            let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+            if (diff < -Math.PI) diff += Math.PI * 2;
+            return a + diff * t;
+        }
+
+        function samplePath(pts, t) {
+            const clamped = Math.min(1, Math.max(0, t));
+            let total = 0;
+            const segLens = [];
+            for (let i = 0; i < pts.length - 1; i++) {
+                const len = pts[i].distanceTo(pts[i + 1]);
+                segLens.push(len);
+                total += len;
+            }
+            let targetDist = clamped * total;
+            for (let i = 0; i < segLens.length; i++) {
+                if (targetDist <= segLens[i] || i === segLens.length - 1) {
+                    const segT = segLens[i] > 0.0001 ? Math.min(1, targetDist / segLens[i]) : 1;
+                    const pos = lerpV3(pts[i], pts[i + 1], segT);
+                    const dir = new THREE.Vector3().subVectors(pts[i + 1], pts[i]);
+                    const yaw = dir.lengthSq() > 0.00001 ? Math.atan2(dir.x, dir.z) : 0;
+                    return { pos, yaw };
+                }
+                targetDist -= segLens[i];
+            }
+            return { pos: pts[pts.length - 1].clone(), yaw: 0 };
+        }
+
+        // Jalur Skutik Masuk Lewat Jalur Kanan (100% bebas dari dividerCurb & trotoar!)
+        const boyParkPos = new THREE.Vector3(4.25, 0, 5.55);
+        const girlParkPos = new THREE.Vector3(6.15, 0, 5.55);
+        const boyRidePath = [
+            new THREE.Vector3(4.8, 0, 18.0),
+            new THREE.Vector3(4.8, 0, 10.6),
+            new THREE.Vector3(4.25, 0, 7.6),
+            boyParkPos
+        ];
+        const girlRidePath = [
+            new THREE.Vector3(6.5, 0, 18.6),
+            new THREE.Vector3(6.5, 0, 10.6),
+            new THREE.Vector3(6.15, 0, 7.6),
+            girlParkPos
+        ];
+
+        // Jalur Jalan Kaki dari Parkiran -> Naik Trotoar -> Depan Cermin Lengkung
+        const boyWalkToMirrorPath = [
+            new THREE.Vector3(3.62, 0.0, 5.45),
+            new THREE.Vector3(3.65, 0.0, 3.85),
+            new THREE.Vector3(3.72, 0.14, 3.30),
+            new THREE.Vector3(3.96, 0.14, 1.62)
+        ];
+        const girlWalkToMirrorPath = [
+            new THREE.Vector3(5.52, 0.0, 5.45),
+            new THREE.Vector3(5.20, 0.0, 3.85),
+            new THREE.Vector3(4.95, 0.14, 3.30),
+            new THREE.Vector3(4.36, 0.14, 1.38)
+        ];
+
+        // Jalur Masuk Pintu Kaca FOTOHOKKIE (x = 6.72..7.02) -> Lorong Tengah -> Sudut Photobox (Rapat Sebelahan!)
+        const boyEnterShopPath = [
+            new THREE.Vector3(3.96, 0.14, 1.62),
+            new THREE.Vector3(5.35, 0.14, 1.32),
+            new THREE.Vector3(6.62, 0.14, 0.92),
+            new THREE.Vector3(6.62, 0.16, -1.05),
+            new THREE.Vector3(5.72, 0.16, -2.85),
+            new THREE.Vector3(5.65, 0.16, -4.65),
+            new THREE.Vector3(6.82, 0.17, -6.92)
+        ];
+        const girlEnterShopPath = [
+            new THREE.Vector3(4.36, 0.14, 1.38),
+            new THREE.Vector3(5.65, 0.14, 1.15),
+            new THREE.Vector3(6.82, 0.14, 0.78),
+            new THREE.Vector3(6.72, 0.16, -1.15),
+            new THREE.Vector3(5.98, 0.16, -2.95),
+            new THREE.Vector3(5.92, 0.16, -4.65),
+            new THREE.Vector3(7.08, 0.17, -6.62)
+        ];
+
+        // Jalur Pulang: keluar Photobox -> pintu kaca -> turun trotoar -> ke SAMPING masing-masing motor!
+        const boyExitShopPath = [
+            new THREE.Vector3(6.82, 0.17, -6.92),
+            new THREE.Vector3(5.65, 0.16, -4.65),
+            new THREE.Vector3(5.72, 0.16, -2.85),
+            new THREE.Vector3(6.62, 0.16, -1.05),
+            new THREE.Vector3(6.62, 0.14, 1.05),
+            new THREE.Vector3(4.95, 0.14, 2.35),
+            new THREE.Vector3(3.72, 0.14, 3.35),
+            new THREE.Vector3(3.65, 0.0, 3.95),
+            new THREE.Vector3(3.66, 0.0, 5.48)
+        ];
+        const girlExitShopPath = [
+            new THREE.Vector3(7.08, 0.17, -6.62),
+            new THREE.Vector3(5.92, 0.16, -4.65),
+            new THREE.Vector3(5.98, 0.16, -2.95),
+            new THREE.Vector3(6.72, 0.16, -1.15),
+            new THREE.Vector3(6.88, 0.14, 0.95),
+            new THREE.Vector3(5.65, 0.14, 2.25),
+            new THREE.Vector3(5.45, 0.14, 3.35),
+            new THREE.Vector3(5.52, 0.0, 3.95),
+            new THREE.Vector3(5.56, 0.0, 5.48)
+        ];
+
+        // Jalur Mundur Rapi Lalu Putar Balik Keluar Parkiran Cipto Park
+        const boyRideBackPath = [boyParkPos, new THREE.Vector3(4.45, 0, 7.20)];
+        const girlRideBackPath = [girlParkPos, new THREE.Vector3(6.35, 0, 7.20)];
+        const boyRideOutPath = [
+            new THREE.Vector3(4.45, 0, 7.20),
+            new THREE.Vector3(4.95, 0, 10.6),
+            new THREE.Vector3(5.05, 0, 19.4)
+        ];
+        const girlRideOutPath = [
+            new THREE.Vector3(6.35, 0, 7.20),
+            new THREE.Vector3(6.75, 0, 10.6),
+            new THREE.Vector3(6.85, 0, 19.9)
+        ];
+
+        let mirrorLiveNeeded = false;
+
+        function applyStoryAt(p, deltaP, elapsed) {
+            let doorTarget = 0;
+            let doorWantOpen = false;
+            let camPos, camLook;
+            let boyPos, girlPos;
+            let boyRotY = Math.PI, girlRotY = Math.PI;
+            let mode = 'walk';
+            let mountBlend = 0;
+            let allowWalk = false;
+            let showSunglasses = false;
+            let showPhone = false;
+            let showPhoneHud = false;
+            let flashIntensity = 0;
+            let resultAlpha = 0;
+            let resultY = 0;
+            let resultScale = 1;
+            let resultRot = -1.5;
+            let mirrorDropOpacity = 0;
+            let mirrorDropY = 0;
+            let mirrorDropScale = 1;
+            let mirrorDropRot = -2;
+
+            mirrorLiveNeeded = (p >= 0.20 && p <= 0.48);
+
+            if (p < 0.16) {
+                const t = p / 0.16;
+                const bSample = samplePath(boyRidePath, t);
+                const gSample = samplePath(girlRidePath, t);
+                const parkAlign = THREE.MathUtils.smoothstep(t, 0.78, 1.0);
+                const bYaw = lerpAngle(bSample.yaw, Math.PI, parkAlign);
+                const gYaw = lerpAngle(gSample.yaw, Math.PI, parkAlign);
+
+                boyScooter.root.position.copy(bSample.pos);
+                boyScooter.root.rotation.y = bYaw;
+                girlScooter.root.position.copy(gSample.pos);
+                girlScooter.root.rotation.y = gYaw;
+
+                boyScooter.wheelF.rotation.x -= deltaP * 44;
+                boyScooter.wheelB.rotation.x -= deltaP * 44;
+                girlScooter.wheelF.rotation.x -= deltaP * 44;
+                girlScooter.wheelB.rotation.x -= deltaP * 44;
+
+                boyPos = bSample.pos.clone().add(new THREE.Vector3(0, 0.22, 0));
+                girlPos = gSample.pos.clone().add(new THREE.Vector3(0, 0.24, 0));
+                boyRotY = bYaw;
+                girlRotY = gYaw;
+                mode = 'ride';
+
+                camPos = lerpV3(new THREE.Vector3(-1.2, 2.55, 22.0), new THREE.Vector3(3.2, 2.35, 11.2), t);
+                camLook = lerpV3(new THREE.Vector3(-2.6, 1.45, 13.8), new THREE.Vector3(5.2, 1.25, 5.2), t);
+                mirrorSnapTriggered = false;
+                boothSnapTriggered = false;
+            } else if (p < 0.25) {
+                const t = (p - 0.16) / 0.09;
+                boyScooter.root.position.copy(boyParkPos);
+                boyScooter.root.rotation.y = Math.PI;
+                girlScooter.root.position.copy(girlParkPos);
+                girlScooter.root.rotation.y = Math.PI;
+
+                if (t < 0.25) {
+                    const dt = t / 0.25;
+                    boyPos = lerpV3(boyParkPos.clone().add(new THREE.Vector3(0, 0.22, 0)), new THREE.Vector3(3.62, 0.0, 5.45), dt);
+                    girlPos = lerpV3(girlParkPos.clone().add(new THREE.Vector3(0, 0.24, 0)), new THREE.Vector3(5.52, 0.0, 5.45), dt);
+                    boyRotY = Math.PI;
+                    girlRotY = Math.PI;
+                    mountBlend = 1 - THREE.MathUtils.smoothstep(dt, 0.0, 0.9);
+                    mode = 'walk';
+                } else {
+                    const wt = (t - 0.25) / 0.75;
+                    const bSample = samplePath(boyWalkToMirrorPath, wt);
+                    const gSample = samplePath(girlWalkToMirrorPath, wt);
+                    boyPos = bSample.pos;
+                    girlPos = gSample.pos;
+                    const endTurn = THREE.MathUtils.smoothstep(wt, 0.82, 1.0);
+                    boyRotY = lerpAngle(bSample.yaw, Math.PI, endTurn);
+                    girlRotY = lerpAngle(gSample.yaw, Math.PI, endTurn);
+                    allowWalk = wt < 0.96;
+                }
+
+                camPos = lerpV3(new THREE.Vector3(3.2, 2.35, 11.2), new THREE.Vector3(4.55, 1.72, 4.15), t);
+                camLook = lerpV3(new THREE.Vector3(5.2, 1.25, 5.2), new THREE.Vector3(4.15, 1.32, 0.65), t);
+                mirrorSnapTriggered = false;
+            } else if (p < 0.44) {
+                const t = (p - 0.25) / 0.19;
+                boyScooter.root.position.copy(boyParkPos);
+                boyScooter.root.rotation.y = Math.PI;
+                girlScooter.root.position.copy(girlParkPos);
+                girlScooter.root.rotation.y = Math.PI;
+
+                boyPos = new THREE.Vector3(3.96, 0.14, 1.62);
+                girlPos = new THREE.Vector3(4.36, 0.14, 1.38);
+                boyRotY = Math.PI;
+                girlRotY = Math.PI;
+                mode = 'mirrorSelfie';
+                showPhone = true;
+
+                if (t < 0.78) {
+                    const povT = THREE.MathUtils.smoothstep(t, 0.0, 0.26);
+                    camPos = lerpV3(new THREE.Vector3(4.55, 1.72, 4.15), new THREE.Vector3(4.15, 1.44, 1.25), povT);
+                    camLook = lerpV3(new THREE.Vector3(4.15, 1.32, 0.65), new THREE.Vector3(4.15, 1.28, 0.62), povT);
+                } else {
+                    const backT = (t - 0.78) / 0.22;
+                    camPos = lerpV3(new THREE.Vector3(4.15, 1.44, 1.25), new THREE.Vector3(5.35, 1.78, 3.25), backT);
+                    camLook = lerpV3(new THREE.Vector3(4.15, 1.28, 0.62), new THREE.Vector3(5.65, 1.45, 0.15), backT);
+                }
+
+                showPhoneHud = t > 0.20 && t < 0.48;
+
+                const distSnap = Math.abs(t - 0.44);
+                if (distSnap < 0.055) {
+                    flashIntensity = Math.max(0, 1 - distSnap / 0.055) * 0.85;
+                    if (!mirrorSnapTriggered && t >= 0.43) {
+                        mirrorSnapTriggered = true;
+                        playShutterSound();
+                    }
+                }
+
+                if (t >= 0.46) {
+                    if (t < 0.60) {
+                        const pop = THREE.MathUtils.smoothstep(t, 0.46, 0.58);
+                        mirrorDropOpacity = pop;
+                        mirrorDropY = THREE.MathUtils.lerp(42, 0, pop);
+                        mirrorDropScale = THREE.MathUtils.lerp(0.84, 1.0, pop);
+                        mirrorDropRot = THREE.MathUtils.lerp(3, -2, pop);
+                    } else if (t < 0.76) {
+                        mirrorDropOpacity = 1;
+                        mirrorDropY = 0;
+                        mirrorDropScale = 1.0;
+                        mirrorDropRot = -2;
+                    } else {
+                        const drop = THREE.MathUtils.smoothstep(t, 0.76, 0.98);
+                        mirrorDropOpacity = 1 - drop;
+                        mirrorDropY = drop * window.innerHeight * 0.92;
+                        mirrorDropScale = THREE.MathUtils.lerp(1.0, 0.88, drop);
+                        mirrorDropRot = THREE.MathUtils.lerp(-2, 6, drop);
+                    }
+                }
+            } else if (p < 0.58) {
+                const t = (p - 0.44) / 0.14;
+                boyScooter.root.position.copy(boyParkPos);
+                boyScooter.root.rotation.y = Math.PI;
+                girlScooter.root.position.copy(girlParkPos);
+                girlScooter.root.rotation.y = Math.PI;
+
+                const bSample = samplePath(boyEnterShopPath, t);
+                const gSample = samplePath(girlEnterShopPath, t);
+                boyPos = bSample.pos;
+                girlPos = gSample.pos;
+
+                const poseTurn = THREE.MathUtils.smoothstep(t, 0.84, 1.0);
+                boyRotY = lerpAngle(bSample.yaw, -0.45, poseTurn);
+                girlRotY = lerpAngle(gSample.yaw, -0.82, poseTurn);
+                allowWalk = t < 0.94;
+                showSunglasses = t > 0.74;
+
+                doorWantOpen = t > 0.14 && t < 0.56;
+                doorTarget = doorWantOpen ? -Math.PI / 2.1 : 0;
+
+                if (t < 0.45) {
+                    const st = t / 0.45;
+                    camPos = lerpV3(new THREE.Vector3(5.35, 1.78, 3.25), new THREE.Vector3(6.25, 1.72, 1.35), st);
+                    camLook = lerpV3(new THREE.Vector3(5.65, 1.45, 0.15), new THREE.Vector3(6.20, 1.42, -2.5), st);
+                } else {
+                    const st = (t - 0.45) / 0.55;
+                    camPos = lerpV3(new THREE.Vector3(6.25, 1.72, 1.35), new THREE.Vector3(5.45, 2.52, -5.25), st);
+                    camLook = lerpV3(new THREE.Vector3(6.20, 1.42, -2.5), new THREE.Vector3(6.98, 1.12, -6.72), st);
+                }
+                updateBoothScreen('READY', 'FOTOHOKKIƎ');
+                boothSnapTriggered = false;
+            } else if (p < 0.80) {
+                // 5) PHOTOBOX SUDUT (Rapat sebelahan persis foto di photobox.jpeg, cewek mendongak ke atas!)
+                const t = (p - 0.58) / 0.22;
+                boyScooter.root.position.copy(boyParkPos);
+                boyScooter.root.rotation.y = Math.PI;
+                girlScooter.root.position.copy(girlParkPos);
+                girlScooter.root.rotation.y = Math.PI;
+
+                boyPos = new THREE.Vector3(6.82, 0.17, -6.92);
+                girlPos = new THREE.Vector3(7.08, 0.17, -6.62);
+                boyRotY = -0.45;
+                girlRotY = -0.82;
+                mode = 'photo';
+                showSunglasses = true;
+
+                if (t < 0.16) {
+                    updateBoothScreen('3', 'SIAP-SIAP...', '#38bdf8');
+                } else if (t < 0.30) {
+                    updateBoothScreen('2', 'POSE KEREN!', '#facc15');
+                } else if (t < 0.44) {
+                    updateBoothScreen('1', 'CHEESE!', '#e879f9');
+                } else if (t < 0.56) {
+                    updateBoothScreen('SNAP!', 'PRINTING...', '#22c55e');
+                    const distFromPeak = Math.abs(t - 0.48);
+                    flashIntensity = Math.max(0, 1 - distFromPeak / 0.055);
+                    if (!boothSnapTriggered && t >= 0.47) {
+                        boothSnapTriggered = true;
+                        playShutterSound();
+                    }
+                } else {
+                    updateBoothScreen('DONE!', 'FOTOHOKKIƎ', '#22c55e');
+                }
+
+                if (t >= 0.50) {
+                    if (t < 0.64) {
+                        const pop = THREE.MathUtils.smoothstep(t, 0.50, 0.62);
+                        resultAlpha = pop;
+                        resultY = THREE.MathUtils.lerp(42, 0, pop);
+                        resultScale = THREE.MathUtils.lerp(0.84, 1.0, pop);
+                        resultRot = THREE.MathUtils.lerp(2.5, -1.5, pop);
+                    } else if (t < 0.82) {
+                        resultAlpha = 1;
+                        resultY = 0;
+                        resultScale = 1.0;
+                        resultRot = -1.5;
+                    } else {
+                        const drop = THREE.MathUtils.smoothstep(t, 0.82, 0.98);
+                        resultAlpha = 1 - drop;
+                        resultY = drop * window.innerHeight * 0.92;
+                        resultScale = THREE.MathUtils.lerp(1.0, 0.88, drop);
+                        resultRot = THREE.MathUtils.lerp(-1.5, 5, drop);
+                    }
+                }
+
+                camPos = new THREE.Vector3(5.45, 2.52, -5.25);
+                camLook = new THREE.Vector3(6.98, 1.12, -6.72);
+            } else if (p < 0.91) {
+                // 6) Keluar Fotohokkie -> jalan ke SAMPING motor masing-masing -> hadap motor -> naik mulus ke jok!
+                const t = (p - 0.80) / 0.11;
+                boyScooter.root.position.copy(boyParkPos);
+                boyScooter.root.rotation.y = Math.PI;
+                girlScooter.root.position.copy(girlParkPos);
+                girlScooter.root.rotation.y = Math.PI;
+
+                if (t < 0.74) {
+                    const wt = t / 0.74;
+                    const bSample = samplePath(boyExitShopPath, wt);
+                    const gSample = samplePath(girlExitShopPath, wt);
+                    boyPos = bSample.pos;
+                    girlPos = gSample.pos;
+                    // Di ujung jalur jalan kaki, menghadap ke samping kanan (+PI/2) ke arah jok motor
+                    const turnSide = THREE.MathUtils.smoothstep(wt, 0.86, 1.0);
+                    boyRotY = lerpAngle(bSample.yaw, Math.PI / 2, turnSide);
+                    girlRotY = lerpAngle(gSample.yaw, Math.PI / 2, turnSide);
+                    allowWalk = wt < 0.92;
+                    showSunglasses = wt < 0.25;
+                    doorWantOpen = wt > 0.34 && wt < 0.68;
+                    doorTarget = doorWantOpen ? -Math.PI / 2.1 : 0;
+
+                    if (wt < 0.50) {
+                        const ct = wt / 0.50;
+                        camPos = lerpV3(new THREE.Vector3(5.45, 2.52, -5.25), new THREE.Vector3(6.15, 1.75, 1.2), ct);
+                        camLook = lerpV3(new THREE.Vector3(6.98, 1.12, -6.72), new THREE.Vector3(6.45, 1.35, -0.5), ct);
+                    } else {
+                        const ct = (wt - 0.50) / 0.50;
+                        camPos = lerpV3(new THREE.Vector3(6.15, 1.75, 1.2), new THREE.Vector3(3.2, 2.35, 11.2), ct);
+                        camLook = lerpV3(new THREE.Vector3(6.45, 1.35, -0.5), new THREE.Vector3(5.2, 1.25, 5.2), ct);
+                    }
+                } else {
+                    // Naik mulus dari samping motor (3.66/5.56) ke atas jok (4.25/6.15) lalu menghadap depan motor (Math.PI)
+                    const mt = (t - 0.74) / 0.26;
+                    const liftArc = Math.sin(mt * Math.PI) * 0.14;
+                    boyPos = lerpV3(new THREE.Vector3(3.66, 0.0, 5.48), boyParkPos.clone().add(new THREE.Vector3(0, 0.22, 0)), mt);
+                    girlPos = lerpV3(new THREE.Vector3(5.56, 0.0, 5.48), girlParkPos.clone().add(new THREE.Vector3(0, 0.24, 0)), mt);
+                    boyPos.y += liftArc;
+                    girlPos.y += liftArc;
+                    boyRotY = lerpAngle(Math.PI / 2, Math.PI, THREE.MathUtils.smoothstep(mt, 0.2, 0.95));
+                    girlRotY = lerpAngle(Math.PI / 2, Math.PI, THREE.MathUtils.smoothstep(mt, 0.2, 0.95));
+                    mountBlend = THREE.MathUtils.smoothstep(mt, 0.15, 0.92);
+                    camPos = new THREE.Vector3(3.2, 2.35, 11.2);
+                    camLook = new THREE.Vector3(5.2, 1.25, 5.2);
+                }
+            } else {
+                // 7) Mundur pelan dari bay parkir lalu belok mulus keluar CIPTO PARK pulang!
+                const t = (p - 0.91) / 0.09;
+                let bCur, gCur, bYaw, gYaw;
+
+                if (t < 0.28) {
+                    const bt = t / 0.28;
+                    bCur = lerpV3(boyRideBackPath[0], boyRideBackPath[1], bt);
+                    gCur = lerpV3(girlRideBackPath[0], girlRideBackPath[1], bt);
+                    bYaw = lerpAngle(Math.PI, Math.PI * 0.42, THREE.MathUtils.smoothstep(bt, 0.15, 1.0));
+                    gYaw = lerpAngle(Math.PI, Math.PI * 0.42, THREE.MathUtils.smoothstep(bt, 0.15, 1.0));
+                    boyScooter.wheelF.rotation.x += deltaP * 26;
+                    boyScooter.wheelB.rotation.x += deltaP * 26;
+                    girlScooter.wheelF.rotation.x += deltaP * 26;
+                    girlScooter.wheelB.rotation.x += deltaP * 26;
+                } else {
+                    const ft = (t - 0.28) / 0.72;
+                    const bSample = samplePath(boyRideOutPath, ft);
+                    const gSample = samplePath(girlRideOutPath, ft);
+                    const turnIn = THREE.MathUtils.smoothstep(ft, 0.0, 0.28);
+                    bCur = bSample.pos;
+                    gCur = gSample.pos;
+                    bYaw = lerpAngle(Math.PI * 0.42, bSample.yaw, turnIn);
+                    gYaw = lerpAngle(Math.PI * 0.42, gSample.yaw, turnIn);
+                    boyScooter.wheelF.rotation.x -= deltaP * 46;
+                    boyScooter.wheelB.rotation.x -= deltaP * 46;
+                    girlScooter.wheelF.rotation.x -= deltaP * 46;
+                    girlScooter.wheelB.rotation.x -= deltaP * 46;
+                }
+
+                boyScooter.root.position.copy(bCur);
+                boyScooter.root.rotation.y = bYaw;
+                girlScooter.root.position.copy(gCur);
+                girlScooter.root.rotation.y = gYaw;
+
+                boyPos = bCur.clone().add(new THREE.Vector3(0, 0.22, 0));
+                girlPos = gCur.clone().add(new THREE.Vector3(0, 0.24, 0));
+                boyRotY = bYaw;
+                girlRotY = gYaw;
+                mode = 'ride';
+
+                camPos = lerpV3(new THREE.Vector3(3.2, 2.35, 11.2), new THREE.Vector3(-0.8, 2.85, 23.0), t);
+                camLook = lerpV3(new THREE.Vector3(5.2, 1.25, 5.2), new THREE.Vector3(1.5, 1.35, 14.2), t);
+            }
+
+            if (doorWantOpen && !doorWasOpen) {
+                playDoorOpenSound();
+            }
+            doorWasOpen = doorWantOpen;
+
+            // Update Visual HUD HP, Mirror Drop Photo, Flash & Photobox Single Photo Card
+            phoneHudEl.style.opacity = showPhoneHud ? '1' : '0';
+            mirrorDropEl.style.opacity = mirrorDropOpacity.toFixed(3);
+            mirrorCardEl.style.transform = `translateY(${mirrorDropY.toFixed(1)}px) scale(${mirrorDropScale.toFixed(3)}) rotate(${mirrorDropRot.toFixed(2)}deg)`;
+
+            studioFlashLight.intensity = flashIntensity * 14.0;
+            flashEl.style.opacity = (flashIntensity * 0.78).toFixed(3);
+            photoOverlayEl.style.opacity = resultAlpha.toFixed(3);
+            photoboxCardEl.style.transform = `translateY(${resultY.toFixed(1)}px) scale(${resultScale.toFixed(3)}) rotate(${resultRot.toFixed(2)}deg)`;
+
+            // Animasi langkah terikat ketat pada perubahan scroll
+            const speed = Math.abs(deltaP);
+            if (allowWalk && speed > 0.00001) {
+                walkCyclePhase += speed * 155;
+                smoothWalkAmp = THREE.MathUtils.lerp(smoothWalkAmp, Math.min(1, speed * 580), 0.25);
+            } else {
+                smoothWalkAmp = THREE.MathUtils.lerp(smoothWalkAmp, 0, 0.2);
+            }
+
+            boy.root.position.copy(boyPos);
+            girl.root.position.copy(girlPos);
+            boy.root.rotation.y = boyRotY;
+            girl.root.rotation.y = girlRotY;
+            boy.sunglasses.visible = showSunglasses;
+            girl.sunglasses.visible = showSunglasses;
+            if (boy.phone) boy.phone.visible = showPhone;
+
+            poseCharacter(boy, walkCyclePhase, smoothWalkAmp, mode, true, elapsed, mountBlend);
+            poseCharacter(girl, walkCyclePhase + 0.35, smoothWalkAmp, mode, false, elapsed, mountBlend);
+
+            shopDoorPivot.rotation.y += (doorTarget - shopDoorPivot.rotation.y) * 0.22;
+
+            camera.position.copy(camPos);
+            camera.lookAt(camLook);
+        }
+
+        // ============================================================
+        // 8. RESIZE, PLANAR MIRROR RENDER & ANIMATION LOOP
+        // ============================================================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        const mirrorPlaneZ = 0.62;
+        const _camDir = new THREE.Vector3();
+
+        function renderMirrorPass() {
+            if (!mirrorLiveNeeded) return;
+            camera.getWorldDirection(_camDir);
+            const distToMirror = Math.abs(camera.position.z - mirrorPlaneZ);
+            mirrorCam.fov = camera.fov;
+            mirrorCam.aspect = camera.aspect;
+            mirrorCam.near = Math.max(0.08, distToMirror - 0.04);
+            mirrorCam.updateProjectionMatrix();
+
+            mirrorCam.position.set(
+                camera.position.x,
+                camera.position.y,
+                2 * mirrorPlaneZ - camera.position.z
+            );
+            mirrorCam.lookAt(
+                mirrorCam.position.x + _camDir.x,
+                mirrorCam.position.y + _camDir.y,
+                mirrorCam.position.z - _camDir.z
+            );
+            mirrorCam.updateMatrixWorld();
+
+            mirrorUniforms.uMirrorMatrix.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse);
+
+            archGlassMesh.visible = false;
+            archBackMesh.visible = false;
+            cirebonMuralBackdrop.visible = true;
+
+            const prevTarget = renderer.getRenderTarget();
+            renderer.setRenderTarget(mirrorRT);
+            renderer.clear();
+            renderer.render(scene, mirrorCam);
+            renderer.setRenderTarget(prevTarget);
+
+            cirebonMuralBackdrop.visible = false;
+            archBackMesh.visible = true;
+            archGlassMesh.visible = true;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            skyUniforms.uTime.value = elapsed;
+
+            currentProgress += (targetProgress - currentProgress) * 0.08;
+            const deltaP = currentProgress - prevProgress;
+            prevProgress = currentProgress;
+            applyStoryAt(currentProgress, deltaP, elapsed);
+
+            for (const sh of streetHalos) {
+                sh.lookAt(camera.position);
+            }
+
+            renderMirrorPass();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('load', () => {
+            updateScrollTarget();
+            animate();
+        });
+    </script>
+</body>
+</html>
