@@ -370,7 +370,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: clamp(16px, 4.4vw, 24px);
+            gap: clamp(11px, 3.2vw, 18px);
             margin-bottom: clamp(32px, 5.5vh, 52px);
         }
         .passcode-dots.shake {
@@ -787,6 +787,8 @@
         <div class="passcode-wrap">
             <div class="passcode-title">Enter Passcode</div>
             <div class="passcode-dots" id="passcode-dots">
+                <span class="pin-dot"></span>
+                <span class="pin-dot"></span>
                 <span class="pin-dot"></span>
                 <span class="pin-dot"></span>
                 <span class="pin-dot"></span>
@@ -10434,7 +10436,7 @@ void main() {
         let prevCiptoP = 0;
         let prevCurugP = 0;
 
-        const PASSCODE_PIN = '071125';
+        const PASSCODE_PIN = '11072025';
         const PASSCODE_GATE_P = 0.090;
         const KABI_REVEAL_P = 0.120;
         let passcodeUnlocked = false;
@@ -10457,7 +10459,7 @@ void main() {
 
         function handlePinDigit(digit) {
             if (!passcodeActive || passcodeUnlocked || pinBusy) return;
-            if (pinBuffer.length >= 6) return;
+            if (pinBuffer.length >= PASSCODE_PIN.length) return;
             hasScrolledOnce = true;
             unlockAudio();
             tryStartBgm(true);
@@ -10465,7 +10467,7 @@ void main() {
             pinBuffer += digit;
             renderPinDots();
 
-            if (pinBuffer.length === 6) {
+            if (pinBuffer.length === PASSCODE_PIN.length) {
                 if (pinBuffer === PASSCODE_PIN) {
                     pinBusy = true;
                     playPinSuccessSound();
