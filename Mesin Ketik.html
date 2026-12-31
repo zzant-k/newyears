@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesin Ketik</title>
+<meta name="claude:search" content="Mesin ketik online satu halaman. Ketik dari keyboard laptop atau HP, lalu huruf muncul di kertas yang disinari lampu hangat mengikuti kursor. Tampilannya seperti mesin tik jadul.">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#33261a;--red:#b8321f;--lit:#ffdc94;--paper:#b0916700;--mid:#b09167;--shade:#453726;--metal:#1c1713;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--shade)}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;--x:62px;--y:200px;--m:max(62px,14vw);
+background:radial-gradient(120% 75% at var(--x) var(--y),#e8c78d,var(--mid) 35%,var(--shade));
+font:clamp(20px,2.3vw,32px)/1.5 'Special Elite','Courier New',monospace;color:var(--ink)}
+#app::after{content:"";position:absolute;inset:0 0 auto;height:28%;background:linear-gradient(#1c1713cc,transparent);pointer-events:none}
+#page{position:absolute;left:var(--m);right:var(--m);white-space:pre-wrap;white-space:break-spaces;overflow-wrap:anywhere;transition:top .15s}
+#page.kosong::after{content:" ketik di sini…";opacity:.5}
+#cur{position:relative}
+#cur::after{content:"";position:absolute;left:0;bottom:0;width:.6em;height:3px;background:var(--red);animation:blink 1s steps(1) infinite}
+#rail{position:absolute;left:0;right:0;top:calc(var(--y) + 1.4em + 42px);height:18px;background:linear-gradient(#0c0907,#3b3128 45%,var(--metal));box-shadow:0 8px 16px #0006}
+#head{position:absolute;left:var(--x);top:calc(var(--y) + 1.4em);transition:left .12s}
+#glow{position:absolute;left:-360px;top:-210px;width:720px;height:240px;mix-blend-mode:screen;
+background:radial-gradient(ellipse 30% 75% at 50% 100%,#ffd37ecc,transparent),conic-gradient(from 270deg at 50% 100%,#0000 8deg,#ffdc9466 22deg,#0000 36deg,#0000 48deg,#ffdc9499 90deg,#0000 132deg,#0000 144deg,#ffdc9466 158deg,#0000 172deg);
+-webkit-mask:radial-gradient(ellipse 50% 100% at 50% 100%,#000 20%,#0000);mask:radial-gradient(ellipse 50% 100% at 50% 100%,#000 20%,#0000)}
+#ham{position:absolute;left:-14px;top:1px;width:28px;height:7px;background:var(--metal)}
+#ham::after{content:"";position:absolute;left:12px;top:6px;width:4px;height:24px;background:var(--metal)}
+#box{position:absolute;left:-60px;top:30px;width:120px;height:44px;border-radius:22px;background:linear-gradient(#cdbc9c,#776751);box-shadow:0 8px 14px #0008}
+#box::before{content:"";position:absolute;left:42px;top:0;width:36px;height:4px;border-radius:2px;background:#fff5d6;box-shadow:0 -2px 16px 6px var(--lit)}
+#box::after{content:"";position:absolute;left:18px;top:19px;width:9px;height:9px;border-radius:50%;background:#f08a1d;box-shadow:16px 0 #f08a1d,32px 0 #493a2b}
+.ketok #ham{animation:ketok .12s}
+#in{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;opacity:0;font-size:16px;border:0;resize:none;z-index:2;cursor:text}
+@keyframes blink{50%{opacity:0}}
+@keyframes ketok{50%{transform:translateY(-9px)}}
+@media (prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+<div id="rail"></div>
+<div id="head"><div id="glow"></div><div id="ham"></div><div id="box"></div></div>
+<div id="page"><span id="txt"></span><span id="cur">&#8203;</span></div>
+<textarea id="in" aria-label="Kertas ketik" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const app=$('app'),inp=$('in'),txt=$('txt'),cur=$('cur'),page=$('page'),vv=window.visualViewport;
+
+function render(){
+  txt.textContent=inp.value;
+  page.classList.toggle('kosong',!inp.value);
+  const y=Math.round(app.clientHeight*.46);
+  const huruf=parseFloat(getComputedStyle(app).fontSize);
+  page.style.top=(y-cur.offsetTop)+'px';
+  app.style.setProperty('--y',y+'px');
+  app.style.setProperty('--x',(page.offsetLeft+cur.offsetLeft+huruf*.3)+'px');
+}
+// ikuti tinggi layar saat keyboard HP muncul
+function fit(){
+  if(vv){app.style.height=vv.height+'px';app.style.top=vv.offsetTop+'px';}
+  render();
+}
+const keUjung=()=>setTimeout(()=>inp.setSelectionRange(inp.value.length,inp.value.length));
+
+inp.addEventListener('input',()=>{
+  render();
+  app.classList.remove('ketok');void app.offsetWidth;app.classList.add('ketok');
+});
+inp.addEventListener('pointerup',keUjung);
+inp.addEventListener('focus',keUjung);
+inp.addEventListener('keydown',e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))e.preventDefault();});
+document.addEventListener('keydown',()=>{if(document.activeElement!==inp)inp.focus();});
+addEventListener('resize',fit);
+if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);}
+document.fonts.ready.then(render);
+fit();
+inp.focus();
+</script>
+</body>
+</html>

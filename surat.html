@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Message for fauzan — Surat</title>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --ink:#33261a;
+  --red:#b8321f;
+  --lit:#ffdc94;
+  --mid:#b09167;
+  --shade:#453726;
+  --metal:#1c1713;
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--shade);
+}
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  --x: 50%;
+  --y: 46%;
+  --m: max(32px, 14vw);
+  background: radial-gradient(120% 75% at var(--x) var(--y), #e8c78d, var(--mid) 36%, var(--shade));
+  font: clamp(19px, 2.2vw, 30px)/1.55 'Special Elite', 'Courier New', monospace;
+  color: var(--ink);
+}
+#app::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 28%;
+  background: linear-gradient(#1c1713cc, transparent);
+  pointer-events: none;
+  z-index: 3;
+}
+/* Subtle vintage paper grain & vertical fold crease */
+#paper-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 49.7%, rgba(92, 65, 36, 0.07) 50%, transparent 50.4%),
+    radial-gradient(circle at 18% 22%, rgba(95, 62, 28, 0.06), transparent 36%),
+    radial-gradient(circle at 84% 78%, rgba(95, 62, 28, 0.05), transparent 42%);
+  z-index: 0;
+}
+
+#header {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top, 18px), 3.6vh);
+  left: 0;
+  right: 0;
+  text-align: center;
+  z-index: 5;
+  pointer-events: none;
+  padding: 0 18px;
+}
+#header-title {
+  font-size: clamp(1.15rem, 2.4vw, 1.85rem);
+  letter-spacing: 0.06em;
+  color: #f5e2bd;
+  text-shadow: 0 2px 14px rgba(0,0,0,0.75);
+}
+#header-meta {
+  margin-top: 4px;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  color: rgba(245, 226, 189, 0.78);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.7);
+}
+
+#paper-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: max(92px, 14vh) var(--m) 150px;
+  box-sizing: border-box;
+  z-index: 1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(51,38,26,0.3) transparent;
+}
+#letter-sheet {
+  position: relative;
+  max-width: 780px;
+  margin: 0 auto;
+  min-height: 46vh;
+}
+#wax-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d44731, #8b1e10 72%, #5e1107);
+  color: #ffe8c8;
+  font-size: 18px;
+  box-shadow: 0 4px 12px rgba(42, 18, 10, 0.42), inset 0 1px 3px rgba(255,220,180,0.35);
+  margin-bottom: 18px;
+  user-select: none;
+}
+#letter-body {
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 0 rgba(255, 240, 210, 0.25);
+}
+#cur {
+  position: relative;
+}
+#cur::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: .58em;
+  height: 3px;
+  background: var(--red);
+  animation: blink 1s steps(1) infinite;
+}
+
+#rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 84px;
+  height: 16px;
+  background: linear-gradient(#0c0907, #3b3128 45%, var(--metal));
+  box-shadow: 0 8px 16px #0006;
+  z-index: 2;
+  pointer-events: none;
+}
+#head {
+  position: absolute;
+  left: var(--x);
+  bottom: 126px;
+  transition: left 0.08s linear;
+  z-index: 2;
+  pointer-events: none;
+}
+#glow {
+  position: absolute;
+  left: -360px;
+  top: -210px;
+  width: 720px;
+  height: 240px;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 30% 75% at 50% 100%, #ffd37ecc, transparent),
+    conic-gradient(from 270deg at 50% 100%, #0000 8deg, #ffdc9466 22deg, #0000 36deg, #0000 48deg, #ffdc9499 90deg, #0000 132deg, #0000 144deg, #ffdc9466 158deg, #0000 172deg);
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, #0000);
+  mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, #0000);
+}
+#ham {
+  position: absolute;
+  left: -14px;
+  top: 1px;
+  width: 28px;
+  height: 7px;
+  background: var(--metal);
+}
+#ham::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  width: 4px;
+  height: 24px;
+  background: var(--metal);
+}
+#box {
+  position: absolute;
+  left: -60px;
+  top: 30px;
+  width: 120px;
+  height: 44px;
+  border-radius: 22px;
+  background: linear-gradient(#cdbc9c, #776751);
+  box-shadow: 0 8px 14px #0008;
+}
+#box::before {
+  content: "";
+  position: absolute;
+  left: 42px;
+  top: 0;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #fff5d6;
+  box-shadow: 0 -2px 16px 6px var(--lit);
+}
+#box::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 19px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f08a1d;
+  box-shadow: 16px 0 #f08a1d, 32px 0 #493a2b;
+}
+.ketok #ham { animation: ketok 0.11s; }
+
+/* Bottom controls */
+#controls {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+.btn {
+  font-family: 'Special Elite', 'Courier New', monospace;
+  font-size: 12.5px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 220, 148, 0.42);
+  background: rgba(28, 23, 19, 0.88);
+  color: #ffebc2;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.btn:hover { background: rgba(54, 42, 31, 0.96); transform: translateY(-1px); }
+.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.btn-accent { background: #9a2a19; border-color: rgba(255,220,148,0.62); color: #fff6e5; }
+.btn-accent:hover { background: #b8321f; }
+
+/* Wax-Seal Passcode Modal */
+#lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: radial-gradient(circle at center, rgba(44, 32, 20, 0.84), rgba(16, 12, 8, 0.96));
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.envelope-card {
+  width: 100%;
+  max-width: 390px;
+  background: linear-gradient(155deg, #f3dfc0, #d8ba8c);
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 28px 24px 24px;
+  box-shadow: 0 28px 70px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(255,248,225,0.45);
+  text-align: center;
+  font-family: 'Special Elite', 'Courier New', monospace;
+}
+.env-seal {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  background: radial-gradient(circle at 35% 30%, #d44731, #8b1e10 72%, #5e1107);
+  color: #ffe8c8;
+  box-shadow: 0 6px 16px rgba(42,18,10,0.45);
+}
+.env-title {
+  font-size: 1.35rem;
+  margin: 0 0 6px;
+}
+.env-sub {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 12.5px;
+  color: #5b4630;
+  margin: 0 0 18px;
+}
+#pass-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(51,38,26,0.32);
+  background: rgba(255, 250, 238, 0.85);
+  color: var(--ink);
+  font: 15px 'Special Elite', 'Courier New', monospace;
+  text-align: center;
+  outline: none;
+  margin-bottom: 12px;
+}
+#pass-input:focus { border-color: #9a2a19; }
+#pass-err {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 12px;
+  color: #991b1b;
+  min-height: 18px;
+  margin-top: 8px;
+}
+
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes ketok { 50% { transform: translateY(-9px); } }
+</style>
+</head>
+<body>
+<main id="app">
+  <div id="paper-grain"></div>
+  <div id="header">
+    <div id="header-title">Message for fauzan</div>
+    <div id="header-meta">menunggu surat dibuka…</div>
+  </div>
+
+  <div id="paper-scroll">
+    <div id="letter-sheet">
+      <div id="wax-seal" title="Untuk Fauzan">♥</div>
+      <div id="letter-body"><span id="txt"></span><span id="cur">&#8203;</span></div>
+    </div>
+  </div>
+
+  <div id="rail"></div>
+  <div id="head"><div id="glow"></div><div id="ham"></div><div id="box"></div></div>
+</main>
+
+<div id="controls" style="display:none;">
+  <button class="btn" id="btn-prev" type="button">← Sebelumnya</button>
+  <button class="btn btn-accent" id="btn-replay" type="button">Putar Ulang Ketikan</button>
+  <button class="btn" id="btn-all" type="button">Tampilkan Semua</button>
+  <button class="btn" id="btn-next" type="button">Berikutnya →</button>
+</div>
+
+<div id="lock-overlay">
+  <form class="envelope-card" id="unlock-form">
+    <div class="env-seal">♥</div>
+    <h1 class="env-title">Message for fauzan</h1>
+    <p class="env-sub">Masukkan kata sandi rahasia untuk membuka surat di atas kertas mesin tik</p>
+    <input id="pass-input" type="password" placeholder="kata sandi..." autocomplete="off" required />
+    <button class="btn btn-accent" type="submit" id="btn-open" style="width:100%; padding:11px;">Buka Surat</button>
+    <div id="pass-err"></div>
+  </form>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://tohpzupblnnugpmyikly.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_uBnvY0HrsLiA8IC8SnUS5g_nymJgzF-';
+
+const app = document.getElementById('app');
+const txtEl = document.getElementById('txt');
+const curEl = document.getElementById('cur');
+const metaEl = document.getElementById('header-meta');
+const paperScroll = document.getElementById('paper-scroll');
+const controlsEl = document.getElementById('controls');
+const lockOverlay = document.getElementById('lock-overlay');
+const unlockForm = document.getElementById('unlock-form');
+const passInput = document.getElementById('pass-input');
+const passErr = document.getElementById('pass-err');
+const btnOpen = document.getElementById('btn-open');
+const btnPrev = document.getElementById('btn-prev');
+const btnNext = document.getElementById('btn-next');
+const btnReplay = document.getElementById('btn-replay');
+const btnAll = document.getElementById('btn-all');
+
+let audioCtx = null;
+function initAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+}
+
+function playKeySound(isEnter = false) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime;
+  const len = Math.floor(audioCtx.sampleRate * 0.028);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = isEnter ? 1400 : 1850; bp.Q.value = 1.4;
+  const g = audioCtx.createGain(); g.gain.setValueAtTime(0.08, now);
+  src.connect(bp).connect(g).connect(audioCtx.destination); src.start(now);
+}
+
+let letters = [];
+let currentIdx = 0;
+let typingTimer = null;
+
+function updateLampToCursor() {
+  const rect = curEl.getBoundingClientRect();
+  if (rect.width >= 0) {
+    const x = Math.min(window.innerWidth - 40, Math.max(40, rect.left + 8));
+    const y = Math.min(window.innerHeight - 150, Math.max(110, rect.top));
+    app.style.setProperty('--x', x + 'px');
+    app.style.setProperty('--y', y + 'px');
+  }
+}
+
+function formatTanggal(iso) {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      dateStyle: 'long',
+      timeStyle: 'short'
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function showLetter(idx, instant = false) {
+  if (typingTimer) { clearTimeout(typingTimer); typingTimer = null; }
+  currentIdx = Math.max(0, Math.min(letters.length - 1, idx));
+  const item = letters[currentIdx];
+  btnPrev.disabled = currentIdx >= letters.length - 1;
+  btnNext.disabled = currentIdx <= 0;
+
+  if (!item) {
+    metaEl.textContent = 'belum ada surat masuk';
+    txtEl.textContent = 'belum ada pesan yang dikirim ke sini…';
+    updateLampToCursor();
+    return;
+  }
+
+  metaEl.textContent = `Surat ${letters.length - currentIdx} dari ${letters.length} · ${formatTanggal(item.created_at)}`;
+  const fullText = item.message || '';
+
+  if (instant) {
+    txtEl.textContent = fullText;
+    updateLampToCursor();
+    return;
+  }
+
+  let pos = 0;
+  txtEl.textContent = '';
+  function step() {
+    if (pos >= fullText.length) {
+      typingTimer = null;
+      updateLampToCursor();
+      return;
+    }
+    const ch = fullText[pos++];
+    txtEl.textContent += ch;
+    app.classList.remove('ketok'); void app.offsetWidth; app.classList.add('ketok');
+    if (ch.trim()) playKeySound(false);
+    else if (ch === '\n') playKeySound(true);
+    updateLampToCursor();
+    curEl.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    const delay = ch === '\n' ? 210 : (ch === '.' || ch === ',' ? 120 : 38 + Math.random() * 34);
+    typingTimer = setTimeout(step, delay);
+  }
+  step();
+}
+
+async function fetchLetters(secretCode) {
+  // Utamakan RPC aman (get_fauzan_letters), fallback ke GET langsung jika user memakai SELECT policy biasa
+  let res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_fauzan_letters`, {
+    method: 'POST',
+    headers: {
+      'apikey': SUPABASE_PUBLISHABLE_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ secret_code: secretCode })
+  });
+
+  if (res.status === 404) {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/messages?select=id,message,created_at&order=created_at.desc`, {
+      headers: { 'apikey': SUPABASE_PUBLISHABLE_KEY }
+    });
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    const err = new Error(`HTTP ${res.status}: ${errText}`);
+    err.status = res.status;
+    err.body = errText;
+    throw err;
+  }
+  return await res.json();
+}
+
+unlockForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  initAudio();
+  const code = passInput.value.trim();
+  if (!code) return;
+  passErr.textContent = '';
+  btnOpen.disabled = true;
+  btnOpen.textContent = 'Membuka amplop…';
+
+  try {
+    const rows = await fetchLetters(code);
+    if (!Array.isArray(rows)) throw new Error('Format respon tidak valid');
+    letters = rows;
+    lockOverlay.style.display = 'none';
+    controlsEl.style.display = 'flex';
+    showLetter(0, false);
+  } catch (err) {
+    const body = String(err?.body || err?.message || '');
+    if (body.includes('Kata sandi salah') || err?.status === 400 || err?.status === 401 || err?.status === 403) {
+      passErr.textContent = 'Kata sandi salah.';
+    } else {
+      passErr.textContent = 'Gagal mengambil surat: cek koneksi / SQL Supabase.';
+    }
+    console.error(err);
+  } finally {
+    btnOpen.disabled = false;
+    btnOpen.textContent = 'Buka Surat';
+  }
+});
+
+btnPrev.addEventListener('click', () => showLetter(currentIdx + 1, false));
+btnNext.addEventListener('click', () => showLetter(currentIdx - 1, false));
+btnReplay.addEventListener('click', () => { initAudio(); showLetter(currentIdx, false); });
+btnAll.addEventListener('click', () => showLetter(currentIdx, true));
+paperScroll.addEventListener('scroll', updateLampToCursor, { passive: true });
+window.addEventListener('resize', updateLampToCursor);
+</script>
+</body>
+</html>
